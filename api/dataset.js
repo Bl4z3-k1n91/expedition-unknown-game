@@ -1,40 +1,45 @@
 import { clean, json } from "./_gateway.js";
-import { assignment } from "./_event.js";
-import { prepareDatasets } from "./_dataset.js";
-import { verifyState } from "./_state.js";
+import { getDataset, publicDatasetManifest, readPublicDatasetFile } from "../modules/datasets/dataset-registry.js";
+import "../modules/datasets/index.js";
 
 export default function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "POST required" });
-  const room = clean(req.body?.room, 16), player = clean(req.body?.player, 20), stage = clean(req.body?.stage, 16);
-  if (!room || !player) return json(res, 400, { error: "Room and player are required." });
+  const body = req.body || {};
+  const stage = clean(body.stage, 16);
   try {
-    const event = assignment(room);
-    if (stage === "features") {
-      const state = verifyState(req.body?.featureState, "features", room, player);
-      const prepared = prepareDatasets({ trainRows: event.trainDamaged, testRows: event.test, features: state.selected });
-      return json(res, 200, { stage, trainFilename: "train_ready.csv", testFilename: "test_ready.csv", summary: prepared.summary });
+    if (stage === "manifest") {
+      const datasetId = clean(body.datasetId, 64);
+      if (!datasetId) return json(res, 400, { error: "datasetId is required." });
+      const dataset = getDataset(datasetId, body.version || null);
+      res.setHeader?.("Cache-Control", "public, max-age=60");
+      res.setHeader?.("X-Content-Type-Options", "nosniff");
+      return json(res, 200, { stage, dataset: publicDatasetManifest(datasetId, dataset.version) });
     }
-    if (stage === "quality") {
-      const state = verifyState(req.body?.qualityState, "quality", room, player);
-      const prepared = prepareDatasets({
-        trainRows: event.trainDamaged,
-        testRows: event.test,
-        features: state.features,
-        repairs: state.repairs,
-        methods: state.methods
+    if (stage === "download") {
+      const datasetId = clean(body.datasetId, 64);
+      const dataset = getDataset(datasetId, body.version);
+      const { contents, sha256, sizeBytes, file } = readPublicDatasetFile(datasetId, body.version, body.fileName);
+      res.setHeader?.("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader?.("X-Content-Type-Options", "nosniff");
+      return json(res, 200, {
+        datasetId,
+        version: dataset.version,
+        fileName: file.name,
+        sha256,
+        sizeBytes,
+        content: contents.toString("utf8")
       });
-      const payload = {
-        stage,
-        trainFilename: "train_ready.csv",
-        testFilename: "test_ready.csv",
-        summary: prepared.summary
-      };
-      if (req.body?.includeContent) Object.assign(payload, { trainCsv: prepared.trainCsv, testCsv: prepared.testCsv });
-      return json(res, 200, payload);
     }
-    return json(res, 400, { error: "Choose features or quality dataset stage." });
+    return json(res, 400, { error: "Choose manifest or download dataset stage." });
   } catch (error) {
-    const message = ["STATE_REQUIRED", "INVALID_STATE"].includes(error.message) ? "The dataset state could not be verified. Reload the mission." : error.message;
-    return json(res, 409, { error: message });
+    const status = error.message.startsWith("Unknown dataset") || error.message.startsWith("Unknown public dataset file") ? 404 : 409;
+    if (stage === "manifest" || stage === "download") {
+      if (status === 404 || error.message.startsWith("Dataset version unavailable") || error.message.startsWith("Dataset download requires")) {
+        return json(res, error.message.startsWith("Dataset version unavailable") || error.message.startsWith("Dataset download requires") ? 409 : 404, { error: error.message });
+      }
+      console.error("Public dataset integrity or storage check failed.", error);
+      return json(res, 503, { error: "Public dataset files are unavailable." });
+    }
+    return json(res, status, { error: error.message });
   }
 }

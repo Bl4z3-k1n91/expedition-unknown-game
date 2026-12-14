@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Competition participant workspace</title>
+  <link rel="stylesheet" href="/vendor/adminator/style.76ee5eee.css">
+  <link rel="stylesheet" href="/host-dashboard.css">
+</head>
+<body>
+  <main class="content">
+    <section class="hero">
+      <div class="hero-text"><span class="eyebrow">PARTICIPANT WORKSPACE</span><h1 id="event-name" class="hero-title">Loading…</h1><p id="event-description" class="hero-sub"></p></div>
+      <div class="hero-actions"><a class="btn btn--ghost" href="/">Leave room</a></div>
+    </section>
+    <section class="grid">
+      <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">STAGES</span><h2 class="card-title">Dynamic stage timeline</h2></div></div><div id="stage-list"></div></article>
+      <article id="dataset-panel" class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">DATASET</span><h2 class="card-title">Versioned public dataset</h2></div></div><div id="dataset-files"></div><pre id="dataset-manifest"></pre><p id="dataset-status" role="status"></p></article>
+      <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">NOTEBOOK</span><h2 class="card-title">Issue the event notebook</h2></div></div>
+        <label>Notebook parameters (JSON)<textarea id="notebook-parameters" rows="4">{}</textarea></label>
+        <label>Stage<select id="submission-stage"></select></label>
+        <button id="issue-notebook" class="btn btn--primary" type="button">Generate notebook</button><pre id="notebook-result"></pre>
+      </article>
+      <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">SUBMISSION</span><h2 class="card-title">Register artifact metadata</h2></div></div>
+        <p>Register files created by your external execution. This endpoint records metadata and checks the event contract; it does not transfer file contents.</p>
+        <label>Artifact filename<input id="artifact-name" value="predictions.csv"></label>
+        <label>Artifact bytes<input id="artifact-size" type="number" min="0" value="100"></label>
+        <label>MIME type<input id="artifact-mime" value="text/csv"></label>
+        <label>Stage<select id="artifact-stage"></select></label>
+        <button id="submit-artifact" class="btn btn--primary" type="button">Register artifact</button><pre id="submission-result"></pre>
+      </article>
+    </section>
+  </main>
+  <script src="/template-workspace.js"></script>
+</body>
+</html>

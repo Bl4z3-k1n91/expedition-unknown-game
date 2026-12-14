@@ -7,7 +7,7 @@ const response = () => ({ statusCode: 200, body: null, status(code) { this.statu
 
 test("host room can be restored after refresh and explicitly closed without deleting history", async () => {
   const created = response();
-  await roomHandler({ method: "POST", body: { action: "create" } }, created);
+  await roomHandler({ method: "POST", body: { action: "create", eventId: "synthetic-ml" } }, created);
   assert.equal(created.statusCode, 201);
   const { room, hostToken } = created.body;
   const restored = response();
@@ -24,7 +24,7 @@ test("host room can be restored after refresh and explicitly closed without dele
   await roomHandler({ method: "POST", body: { action: "join", pin: room.pin, player: "late-team" } }, latePlayer);
   assert.equal(latePlayer.statusCode, 200);
   const progress = response();
-  await roomHandler({ method: "POST", body: { action: "saveProgress", pin: room.pin, player: "archive-team", progress: { stage: "event1", selectedFeatures: ["vehicle_count"] } } }, progress);
+  await roomHandler({ method: "POST", body: { action: "saveProgress", pin: room.pin, player: "archive-team", progress: { stage: "configure", selectedFeatures: ["feature_a"] } } }, progress);
   assert.equal(progress.statusCode, 200);
 
   const publicView = response();
@@ -36,7 +36,7 @@ test("host room can be restored after refresh and explicitly closed without dele
   const playerView = response();
   await roomHandler({ method: "POST", body: { action: "get", pin: room.pin, player: "archive-team" } }, playerView);
   assert.deepEqual(Object.keys(playerView.body.room.progress), ["archive-team"]);
-  assert.deepEqual(playerView.body.room.progress["archive-team"].selectedFeatures, ["vehicle_count"]);
+  assert.deepEqual(playerView.body.room.progress["archive-team"].selectedFeatures, ["feature_a"]);
 
   const hostView = response();
   await roomHandler({ method: "POST", body: { action: "get", pin: room.pin, hostToken } }, hostView);

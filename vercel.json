@@ -1,15 +1,48 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/join.js": { "maxDuration": 10, "regions": ["bom1"] },
-    "api/heartbeat.js": { "maxDuration": 10, "regions": ["bom1"] },
-    "api/mission.js": { "maxDuration": 60, "regions": ["bom1"], "includeFiles": "data/traffic/**" },
-    "api/labels.js": { "maxDuration": 60, "regions": ["bom1"], "includeFiles": "data/traffic/**" },
-    "api/analyze.js": { "maxDuration": 60, "regions": ["bom1"], "includeFiles": "data/traffic/**" },
-    "api/features.js": { "maxDuration": 60, "regions": ["bom1"], "includeFiles": "data/traffic/**" },
-    "api/quality.js": { "maxDuration": 60, "regions": ["bom1"], "includeFiles": "data/traffic/**" }
+    "api/events.js": {
+      "maxDuration": 10,
+      "regions": ["bom1"],
+      "excludeFiles": "data/private/**"
+    },
+    "api/room.js": {
+      "maxDuration": 10,
+      "regions": ["bom1"],
+      "excludeFiles": "data/private/**"
+    },
+    "api/resources.js": {
+      "maxDuration": 10,
+      "regions": ["bom1"]
+    },
+    "api/submissions.js": {
+      "maxDuration": 60,
+      "regions": ["bom1"],
+      "excludeFiles": "data/private/**"
+    },
+    "api/notebooks.js": {
+      "maxDuration": 60,
+      "regions": ["bom1"],
+      "excludeFiles": "data/private/**"
+    },
+    "api/evaluation.js": {
+      "maxDuration": 60,
+      "regions": ["bom1"],
+      "excludeFiles": "data/private/**"
+    },
+    "api/dataset.js": {
+      "maxDuration": 60,
+      "regions": ["bom1"],
+      "includeFiles": "data/public/**",
+      "excludeFiles": "data/private/**"
+    },
+    "api/scores.js": {
+      "maxDuration": 10,
+      "regions": ["bom1"]
+    }
   },
   "rewrites": [
-    { "source": "/api/health", "destination": "/api/health.js" }
+    { "source": "/api/health", "destination": "/api/health.js" },
+    { "source": "/workspace", "destination": "/template.html" }
   ]
 }

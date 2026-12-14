@@ -26,15 +26,13 @@ for (const envFile of [".env.local", ".env"]) {
 // 2. Import API route handlers
 const routes = {
   room: (await import("./api/room.js")).default,
-  mission: (await import("./api/mission.js")).default,
-  labels: (await import("./api/labels.js")).default,
-  analyze: (await import("./api/analyze.js")).default,
-  features: (await import("./api/features.js")).default,
+  events: (await import("./api/events.js")).default,
+  resources: (await import("./api/resources.js")).default,
+  submissions: (await import("./api/submissions.js")).default,
+  notebooks: (await import("./api/notebooks.js")).default,
+  evaluation: (await import("./api/evaluation.js")).default,
   dataset: (await import("./api/dataset.js")).default,
-  quality: (await import("./api/quality.js")).default,
   health: (await import("./api/health.js")).default,
-  camera: (await import("./api/camera.js")).default,
-  recovery: (await import("./api/recovery.js")).default,
   scores: (await import("./api/scores.js")).default,
 };
 
@@ -106,6 +104,7 @@ const server = http.createServer(async (req, res) => {
 
   // Handle Static Files in public/
   if (pathname === "/") pathname = "/index.html";
+  if (pathname === "/workspace") pathname = "/template.html";
   const filePath = path.join(__dirname, "public", path.normalize(pathname).replace(/^(\.\.[\/\\])+/, ""));
 
   fs.stat(filePath, (err, stats) => {
@@ -135,9 +134,7 @@ server.on("error", (err) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n==================================================`);
-  console.log(`🚀 Expedition Unknown Local Dev Server Ready!`);
-  console.log(`👉 Host Page:    http://localhost:${PORT}/host.html`);
-  console.log(`👉 Player Page:  http://localhost:${PORT}`);
-  console.log(`==================================================\n`);
+  console.log(`\nCompetition template ready on http://localhost:${PORT}`);
+  console.log(`Host dashboard: http://localhost:${PORT}/host.html`);
+  console.log(`Participant join: http://localhost:${PORT}/`);
 });

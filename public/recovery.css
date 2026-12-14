@@ -1,3 +1,0 @@
-/* Recovery-specific refinements keep the forensic workspace modular. */
-.archive,.recovery-bin{width:100%}.recovery-bin{margin-top:22px}.recovery-file:has(button:disabled) .range,.recovery-file:has(button:disabled) .column-picks{opacity:.45}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}

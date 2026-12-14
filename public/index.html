@@ -2,45 +2,28 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <script>document.documentElement.dataset.theme=localStorage.getItem('clearway-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
-  <title>SIGNAL LOST // Join Operation Clearway</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <title>Competition Template | Join a room</title>
   <link rel="stylesheet" href="/vendor/adminator/style.76ee5eee.css">
-  <link rel="stylesheet" href="/typography.css">
-  <link rel="stylesheet" href="/theme-ui.css">
-  <link rel="stylesheet" href="/site-phase2.css">
-  <link rel="stylesheet" href="/readability.css">
+  <link rel="stylesheet" href="/host-dashboard.css">
 </head>
 <body>
-  <div class="auth-shell">
-    <aside class="auth-aside">
-      <div class="auth-brand"><div class="logo">C</div><div class="name">CLEARWAY</div></div>
-      <div class="auth-aside-body">
-        <span class="auth-aside-eyebrow">03:14 · MERIDIAN CITY GRID</span>
-        <h1>The grid never stopped sending.</h1>
-        <p>Join a Grid Restoration Cell for Events 1–5: recover the archive bundle, clear the manual queue, lock ten telemetry channels, repair the damaged archive, and classify the next packet.</p>
-        <div class="auth-quote">“The junctions kept running. The cameras kept watching. The sensors kept logging. Nothing got classified.”<div class="auth-quote-author"><div class="av">MC</div><div>Meridian Control · Operation Clearway</div></div></div>
-      </div>
-      <div class="auth-aside-footer"><span>ADAPTIVE TRAFFIC CONTROL</span><span>EVENTS 1–5</span></div>
-    </aside>
-    <main class="auth-main">
-      <div class="auth-main-top"><a href="/host.html">Open host console</a><div class="switch-link">Incident status: <a href="#">ACTIVE</a></div></div>
-      <div class="auth-card">
-        <span class="eyebrow">GRID RESTORATION ACCESS</span>
-        <h2>Join Operation Clearway</h2>
-        <p class="sub">Use the six-digit room PIN from the host and enter your team name.</p>
-        <form id="join-form" class="auth-form">
-          <div class="field"><label class="field-label" for="room">Room PIN</label><input id="room" class="input" name="room" inputmode="numeric" maxlength="16" placeholder="000000" required></div>
-          <div class="field"><label class="field-label" for="player">Team name</label><input id="player" class="input" name="player" maxlength="20" placeholder="grid-cell-07" required></div>
-          <button class="btn btn--primary auth-submit" type="submit">Enter control room <span>→</span></button>
+  <main class="content">
+    <section class="hero">
+      <div class="hero-text"><span class="eyebrow">REUSABLE COMPETITION PLATFORM</span><h1 class="hero-title">Participant workspace</h1><p class="hero-sub">Join a room to view its event stages, datasets and submission contracts.</p></div>
+      <div class="hero-actions"><a class="btn btn--ghost" href="/host.html">Open host dashboard</a></div>
+    </section>
+    <section class="grid">
+      <article class="card col-12">
+        <div class="card-head"><div class="card-title-wrap"><span class="eyebrow">JOIN AN EVENT</span><h2 class="card-title">Connect to a competition room</h2></div></div>
+        <form id="join-form">
+          <label for="room">Room PIN<input id="room" name="room" inputmode="numeric" maxlength="16" required></label>
+          <label for="player">Team name<input id="player" name="player" maxlength="64" required></label>
+          <button class="btn btn--primary" type="submit">Join room</button>
         </form>
-        <div id="message" class="field-help" aria-live="polite">Control-room handshake ready.</div>
-      </div>
-      <div class="auth-main-bottom">Powered by the Adminator 4.3.0 interface template · MIT licensed.</div>
-    </main>
-  </div>
-  <script src="/theme.js"></script>
+        <p id="message" role="status">Enter the room PIN provided by the host.</p>
+      </article>
+    </section>
+  </main>
   <script src="/app.js"></script>
 </body>
 </html>

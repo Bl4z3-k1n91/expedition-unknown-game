@@ -1,7 +1,8 @@
 import { clean, json } from "./_gateway.js";
 import { database, logActivity, transaction } from "../db/sqlite.js";
+import "../events/index.js";
+import { getEvent } from "../events/index.js";
 
-const stages = new Set(["event1", "manual", "features", "quality", "forecast"]);
 const numeric = value => value === undefined || value === null || value === "" ? null : Number(value);
 const roomExists = room => database.prepare("SELECT pin FROM game_rooms WHERE pin = ? AND expires_at > ?").get(room, Date.now());
 const playerExists = (room, player) => database.prepare("SELECT 1 FROM game_players WHERE room_pin = ? AND name = ?").get(room, player);
@@ -30,14 +31,23 @@ export default function handler(req, res) {
 
   if (req.method === "GET") {
     const stage = clean(url.searchParams.get("stage"), 20);
-    const rows = database.prepare(`SELECT * FROM game_scores WHERE room_pin = ? ${stages.has(stage) ? "AND stage = ?" : ""} ORDER BY stage, updated_at, player_name`).all(...(stages.has(stage) ? [room, stage] : [room]));
+    const rows = database.prepare(`SELECT * FROM game_scores WHERE room_pin = ? ${stage ? "AND stage = ?" : ""} ORDER BY stage, updated_at, player_name`).all(...(stage ? [room, stage] : [room]));
     const activity = database.prepare("SELECT id, player_name AS player, event_type AS event, payload, created_at AS createdAt FROM game_activity_log WHERE room_pin = ? ORDER BY id DESC LIMIT 500").all(room).map(row => ({ ...row, payload: JSON.parse(row.payload) }));
     return json(res, 200, { room, scores: rows.map(decode), activity });
   }
   if (req.method !== "POST") return json(res, 405, { error: "GET or POST required" });
 
   const player = clean(body.player, 20), stage = clean(body.stage, 20), payload = body.payload;
-  if (!player || !stages.has(stage) || !payload || typeof payload !== "object" || Array.isArray(payload)) return json(res, 400, { error: "room, player, stage, and score payload are required" });
+  const roomRow = database.prepare("SELECT event_id FROM game_rooms WHERE pin = ?").get(room);
+  if (!roomRow) return json(res, 404, { error: "Room not found" });
+  let event;
+  try {
+    event = getEvent(roomRow.event_id);
+  } catch (error) {
+    return json(res, 409, { error: error.message });
+  }
+  const eventStages = event.stages.map(item => item.id);
+  if (!player || !eventStages.includes(stage) || !payload || typeof payload !== "object" || Array.isArray(payload)) return json(res, 400, { error: "room, player, valid event stage, and score payload are required" });
   if (!playerExists(room, player)) return json(res, 409, { error: "Player is not in this room" });
   const now = Date.now();
   const record = {
