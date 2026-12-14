@@ -130,7 +130,10 @@ logs, progress objects, notebook parameters and artifact metadata.
 | `start` or `close` | `pin`, `hostToken` | Starts once or ends access immediately |
 | `unlock` | `pin`, `hostToken`, `stage` | Global access unless an existing `player` is specified |
 
-Room creation resolves the registered event and initial stages. A team may use a stage
+Creation snapshots the registered event in `game_rooms.event_definition` alongside
+the dataset version and initial unlocks. Existing rows without a snapshot use the
+registry until they expire. New rooms use their snapshot for reads, unlocks, resource
+limits, notebook issuance, submission contracts and score stage validation. A team may use a stage
 after start if either a global or personal unlock exists. Send `teamToken` alongside
 `room`, `player` and `stage` to resources and submissions. Notebooks use `teamToken`,
 `roomId`, `teamId`, `stageId` and the room's `eventId`. Use the host's

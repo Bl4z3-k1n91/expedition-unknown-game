@@ -1,9 +1,8 @@
-import { requireTeamStage } from "../core/rooms/access.js";
+import { requireTeamStage, roomEvent } from "../core/rooms/access.js";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { json } from "./_gateway.js";
 import { database, logActivity, transaction } from "../db/sqlite.js";
-import { getEvent } from "../events/index.js";
 import { validateArtifactFiles } from "../core/submissions/registry.js";
 import "../modules/datasets/index.js";
 import { verifyManifest } from "../core/integrity/manifest.js";
@@ -23,7 +22,7 @@ export default function handler(req, res) {
   if (!room || !player || !stage) return json(res, 400, { error: "room, player and stage are required" });
   try {
     const roomRow = requireTeamStage(room, player, body.teamToken, stage);
-    const event = getEvent(roomRow.event_id);
+    const event = roomEvent(roomRow);
     const stageDefinition = event.stages.find(item => item.id === stage);
     if (!stageDefinition) return json(res, 400, { error: "Unknown stage" });
 
@@ -33,6 +32,9 @@ export default function handler(req, res) {
       const manifest = verifyManifest(body.manifest);
       if (manifest.eventId !== event.id || manifest.roomId !== room || manifest.teamId !== player) {
         return json(res, 409, { error: "Manifest identity mismatch" });
+      }
+      if (manifest.eventVersion !== event.version || manifest.datasetVersion !== roomRow.dataset_version) {
+        return json(res, 409, { error: "Manifest version does not match this room" });
       }
       if (manifest.stageId !== stage) return json(res, 409, { error: "Manifest stage mismatch" });
     }

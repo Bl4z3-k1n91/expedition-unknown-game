@@ -19,7 +19,8 @@ database.exec(`
     status TEXT NOT NULL DEFAULT 'lobby' CHECK (status IN ('lobby', 'started')),
     expires_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
-    dataset_version TEXT
+    dataset_version TEXT,
+    event_definition TEXT
   );
   CREATE TABLE IF NOT EXISTS game_players (
     room_pin TEXT NOT NULL REFERENCES game_rooms(pin) ON DELETE CASCADE,
@@ -123,6 +124,9 @@ if (!roomColumns.includes("started_at")) {
 }
 if (!roomColumns.includes("closed_at")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN closed_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
+}
+if (!roomColumns.includes("event_definition")) {
+  try { database.exec("ALTER TABLE game_rooms ADD COLUMN event_definition TEXT"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
 }
 if (!roomColumns.includes("dataset_version")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN dataset_version TEXT"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }

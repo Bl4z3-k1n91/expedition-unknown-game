@@ -1,7 +1,6 @@
-import { requireTeamStage } from "../core/rooms/access.js";
+import { requireTeamStage, roomEvent } from "../core/rooms/access.js";
 import { clean, json } from "./_gateway.js";
 import { database, logActivity, transaction } from "../db/sqlite.js";
-import { getEvent } from "../events/index.js";
 
 export default function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "POST required" });
@@ -13,7 +12,7 @@ export default function handler(req, res) {
   if (!room || !player || !stage || !resource || !Number.isInteger(amount) || amount <= 0 || !reservationId) return json(res, 400, { error: "room, player, stage, resource, positive amount and reservationId are required" });
   try {
     const roomRow = requireTeamStage(room, player, body.teamToken, stage);
-    const event = getEvent(roomRow.event_id);
+    const event = roomEvent(roomRow);
     const stageDefinition = event.stages.find(item => item.id === stage);
     if (!stageDefinition) return json(res, 400, { error: "Unknown stage" });
     const existing = database.prepare("SELECT 1 FROM competition_resource_ledger WHERE room_pin = ? AND player_name = ? AND event_id = ? AND stage_id = ? AND reservation_id = ?").get(room, player, event.id, stage, reservationId);

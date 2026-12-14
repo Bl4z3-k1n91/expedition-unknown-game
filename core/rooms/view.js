@@ -1,8 +1,8 @@
 import { database } from "../../db/sqlite.js";
-import { getEvent } from "../../events/index.js";
+import { roomEvent } from "./access.js";
 
 export function roomView(room, { host = false, player = null } = {}) {
-  const event = getEvent(room.event_id);
+  const event = roomEvent(room);
   const datasetVersion = room.dataset_version || event.datasetVersion || null;
   const view = {
     pin: room.pin,

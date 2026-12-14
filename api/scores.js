@@ -1,8 +1,6 @@
-import { requireHost, requireMember, requireRoom } from "../core/rooms/access.js";
+import { requireHost, requireMember, requireRoom, roomEvent } from "../core/rooms/access.js";
 import { json } from "./_gateway.js";
 import { database, logActivity, transaction } from "../db/sqlite.js";
-import "../events/index.js";
-import { getEvent } from "../events/index.js";
 
 const numeric = value => value === undefined || value === null || value === "" ? null : Number(value);
 const decode = row => ({
@@ -47,7 +45,7 @@ export default function handler(req, res) {
   const { player, stage, payload } = body;
   let event;
   try {
-    event = getEvent(roomRow.event_id);
+    event = roomEvent(roomRow);
   } catch (error) {
     return json(res, 409, { error: error.message });
   }

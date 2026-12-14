@@ -4,7 +4,7 @@ import { getEvent, listEvents } from "../../events/index.js";
 import "../../modules/datasets/index.js";
 import { getDataset } from "../../modules/datasets/dataset-registry.js";
 import { initialUnlockedStages } from "../stages/engine.js";
-import { digest, fail, issueToken, requireHost, requireMember, requireRoom, requireTeam, teamName } from "./access.js";
+import { digest, fail, issueToken, requireHost, requireMember, requireRoom, requireTeam, roomEvent, teamName } from "./access.js";
 import { roomView } from "./view.js";
 
 const lifetimeMs = 4 * 60 * 60 * 1000;
@@ -26,9 +26,9 @@ function createRoom(eventId) {
   const hostToken = issueToken();
   const now = Date.now();
   database.prepare(`
-    INSERT INTO game_rooms (pin, host_token, mission_seed, event_id, dataset_version, expires_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(pin, "sha256:" + digest(hostToken), randomUUID(), eventId, dataset?.version || null, now + lifetimeMs, now);
+    INSERT INTO game_rooms (pin, host_token, mission_seed, event_id, dataset_version, event_definition, expires_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(pin, "sha256:" + digest(hostToken), randomUUID(), eventId, dataset?.version || null, JSON.stringify(event), now + lifetimeMs, now);
 
   for (const stage of initialUnlockedStages(eventId)) {
     database.prepare(`
@@ -58,7 +58,7 @@ function join(room, name) {
 }
 
 function unlock(room, stage, player = null) {
-  if (!getEvent(room.event_id).stages.some(item => item.id === stage)) fail(400, "Invalid stage");
+  if (!roomEvent(room).stages.some(item => item.id === stage)) fail(400, "Invalid stage");
   if (player !== null) requireMember(room, player);
   // SQLite allows multiple NULL values in a composite key for global unlocks.
   const existing = database.prepare(`

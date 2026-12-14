@@ -137,3 +137,45 @@ test("registered stages work across events and repeated host actions are idempot
   assert.deepEqual(view.stageUnlocks.global, ["intro", "final"]);
   assert.equal(view.activity.filter(item => item.event === "room_started").length, 1);
 });
+
+test("a registry update cannot change the stages or version of a running room", t => {
+  const eventId = "versioned-event";
+  defineEvent({ id: eventId, version: "1", stages: [{ id: "first" }] });
+  const original = create(t, eventId);
+  const team = join(original, "alpha");
+  post(room, { ...original, action: "start" });
+  defineEvent({ id: eventId, version: "2", stages: [{ id: "replacement" }] });
+  const newer = create(t, eventId);
+  const restored = post(room, { ...team, action: "reconnect" }).room;
+  assert.equal(restored.event.version, "1");
+  assert.deepEqual(restored.event.stages.map(stage => stage.id), ["first"]);
+  post(room, { ...original, action: "unlock", stage: "replacement" }, 400);
+  assert.equal(post(room, { ...newer, action: "get" }).room.event.version, "2");
+});
+
+test("a valid team session cannot submit a notebook issued to another team or room", t => {
+  const first = create(t);
+  const second = create(t);
+  const alpha = join(first, "alpha");
+  const beta = join(first, "beta");
+  const otherAlpha = join(second, "alpha");
+  for (const host of [first, second]) {
+    post(room, { ...host, action: "start" });
+    post(room, { ...host, action: "unlock", stage: "submit" });
+  }
+  const { manifest } = post(notebooks, {
+    roomId: alpha.pin,
+    teamId: alpha.player,
+    teamToken: alpha.teamToken,
+    stageId: "submit",
+    eventId: "synthetic-ml"
+  });
+  const files = [{ name: "predictions.csv", bytes: 100, mimeType: "text/csv" }];
+  for (const { pin, player, teamToken } of [beta, otherAlpha]) {
+    const denied = post(submissions, { room: pin, player, teamToken, stage: "submit", manifest, files }, 409);
+    assert.equal(denied.error, "Manifest identity mismatch");
+  }
+  post(submissions, {
+    room: alpha.pin, player: alpha.player, teamToken: alpha.teamToken, stage: "submit", manifest, files
+  }, 201);
+});

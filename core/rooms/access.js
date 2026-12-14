@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { getEvent } from "../../events/index.js";
 import { database } from "../../db/sqlite.js";
 
 export function fail(status, message) {
@@ -26,11 +27,16 @@ function verify(token, hash) {
 export function requireRoom(pin) {
   if (typeof pin !== "string" || !/^\d{6}$/.test(pin)) fail(400, "Six-digit room PIN required");
   const room = database.prepare(`
-    SELECT pin, status, mission_seed, host_token, expires_at, event_id, dataset_version
+    SELECT pin, status, mission_seed, host_token, expires_at, event_id, dataset_version, event_definition
     FROM game_rooms WHERE pin = ? AND expires_at > ?
   `).get(pin, Date.now());
   if (!room) fail(404, "Room not found");
   return room;
+}
+
+// Older databases have no per-room snapshot. Only those rooms need the registry fallback.
+export function roomEvent(room) {
+  return room.event_definition ? JSON.parse(room.event_definition) : getEvent(room.event_id);
 }
 
 export function requireHost(room, token) {

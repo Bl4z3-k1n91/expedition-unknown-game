@@ -1,9 +1,7 @@
-import { requireTeamStage } from "../core/rooms/access.js";
+import { requireTeamStage, roomEvent } from "../core/rooms/access.js";
 import { json } from "./_gateway.js";
 import { createHash, randomUUID } from "node:crypto";
-import "../events/index.js";
 import "../modules/datasets/index.js";
-import { getEvent } from "../events/index.js";
 import { generateNotebook } from "../modules/notebooks/index.js";
 import { getDataset } from "../modules/datasets/dataset-registry.js";
 import { signManifest } from "../core/integrity/manifest.js";
@@ -15,7 +13,7 @@ export default function handler(req, res) {
     const { roomId, teamId, stageId } = body;
     const room = requireTeamStage(roomId, teamId, body.teamToken, stageId);
     if (body.eventId !== room.event_id) return json(res, 403, { error: "Event does not match room" });
-    const event = getEvent(room.event_id);
+    const event = roomEvent(room);
     if (!event.notebookTemplateId) return json(res, 400, { error: "Event has no notebook template" });
     const stage = event.stages.find(item => item.id === stageId);
     if (!stage) return json(res, 400, { error: "Unknown event stage." });
