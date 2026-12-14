@@ -1,8 +1,8 @@
+import { requireTeamStage, roomEvent } from "../core/rooms/access.js";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
-import { clean, json } from "./_gateway.js";
+import { json } from "./_gateway.js";
 import { database, logActivity, transaction } from "../db/sqlite.js";
-import { getEvent } from "../events/index.js";
 import { validateArtifactFiles } from "../core/submissions/registry.js";
 import "../modules/datasets/index.js";
 import { verifyManifest } from "../core/integrity/manifest.js";
@@ -18,14 +18,11 @@ function validateName(name) {
 export default function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "POST required" });
   const body = req.body || {};
-  const room = clean(body.room, 16), player = clean(body.player, 20), stage = clean(body.stage, 64);
+  const { room, player, stage } = body;
   if (!room || !player || !stage) return json(res, 400, { error: "room, player and stage are required" });
   try {
-    const roomRow = database.prepare("SELECT pin, status, event_id, expires_at FROM game_rooms WHERE pin = ?").get(room);
-    if (!roomRow || roomRow.expires_at <= Date.now()) return json(res, 404, { error: "Room not found" });
-    if (roomRow.status !== "started") return json(res, 409, { error: "Game is not active" });
-    if (!database.prepare("SELECT 1 FROM game_players WHERE room_pin = ? AND name = ?").get(room, player)) return json(res, 409, { error: "Player is not in this room" });
-    const event = getEvent(roomRow.event_id);
+    const roomRow = requireTeamStage(room, player, body.teamToken, stage);
+    const event = roomEvent(roomRow);
     const stageDefinition = event.stages.find(item => item.id === stage);
     if (!stageDefinition) return json(res, 400, { error: "Unknown stage" });
 
@@ -35,6 +32,9 @@ export default function handler(req, res) {
       const manifest = verifyManifest(body.manifest);
       if (manifest.eventId !== event.id || manifest.roomId !== room || manifest.teamId !== player) {
         return json(res, 409, { error: "Manifest identity mismatch" });
+      }
+      if (manifest.eventVersion !== event.version || manifest.datasetVersion !== roomRow.dataset_version) {
+        return json(res, 409, { error: "Manifest version does not match this room" });
       }
       if (manifest.stageId !== stage) return json(res, 409, { error: "Manifest stage mismatch" });
     }
@@ -61,6 +61,6 @@ export default function handler(req, res) {
     });
     return json(res, 201, { submissionId: id, status: "received", attempt, contentSha256: contentSha, manifestSha256: manifestSha });
   } catch (error) {
-    return json(res, 409, { error: error.message });
+    return json(res, error.status || 409, { error: error.message });
   }
 }

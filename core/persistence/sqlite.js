@@ -19,13 +19,21 @@ database.exec(`
     status TEXT NOT NULL DEFAULT 'lobby' CHECK (status IN ('lobby', 'started')),
     expires_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
-    dataset_version TEXT
+    dataset_version TEXT,
+    event_definition TEXT
   );
   CREATE TABLE IF NOT EXISTS game_players (
     room_pin TEXT NOT NULL REFERENCES game_rooms(pin) ON DELETE CASCADE,
     name TEXT NOT NULL,
     joined_at INTEGER NOT NULL,
     PRIMARY KEY (room_pin, name)
+  );
+  CREATE TABLE IF NOT EXISTS team_sessions (
+    room_pin TEXT NOT NULL,
+    player_name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    PRIMARY KEY (room_pin, player_name),
+    FOREIGN KEY (room_pin, player_name) REFERENCES game_players(room_pin, name) ON DELETE CASCADE
   );
   CREATE TABLE IF NOT EXISTS game_progress (
     room_pin TEXT NOT NULL,
@@ -110,8 +118,15 @@ database.exec(`
 const roomColumns = database.prepare("PRAGMA table_info(game_rooms)").all().map(column => column.name);
 if (!roomColumns.includes("event_id")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN event_id TEXT NOT NULL DEFAULT ''"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
+}
+if (!roomColumns.includes("started_at")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN started_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
+}
+if (!roomColumns.includes("closed_at")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN closed_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
+}
+if (!roomColumns.includes("event_definition")) {
+  try { database.exec("ALTER TABLE game_rooms ADD COLUMN event_definition TEXT"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
 }
 if (!roomColumns.includes("dataset_version")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN dataset_version TEXT"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }

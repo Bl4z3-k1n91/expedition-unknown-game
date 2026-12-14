@@ -16,8 +16,8 @@
       <article class="card col-12">
         <div class="card-head"><div class="card-title-wrap"><span class="eyebrow">JOIN AN EVENT</span><h2 class="card-title">Connect to a competition room</h2></div></div>
         <form id="join-form">
-          <label for="room">Room PIN<input id="room" name="room" inputmode="numeric" maxlength="16" required></label>
-          <label for="player">Team name<input id="player" name="player" maxlength="64" required></label>
+          <label for="room">Room PIN<input id="room" name="room" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></label>
+          <label for="player">Team name<input id="player" name="player" maxlength="20" pattern="[a-zA-Z0-9_\-]+" title="Use letters, digits, underscores or hyphens" required></label>
           <button class="btn btn--primary" type="submit">Join room</button>
         </form>
         <p id="message" role="status">Enter the room PIN provided by the host.</p>

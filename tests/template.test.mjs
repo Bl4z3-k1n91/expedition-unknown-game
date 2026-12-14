@@ -38,10 +38,10 @@ test("resource reservations are atomic and idempotent", async () => {
   const room = created.body.room;
   const hostToken = created.body.hostToken;
   await invoke(roomHandler, { action: "start", pin: room.pin, hostToken });
-  await invoke(roomHandler, { action: "join", pin: room.pin, player: "template-team" });
+  const { body: { teamToken } } = await invoke(roomHandler, { action: "join", pin: room.pin, player: "template-team" });
   const reservationId = randomUUID();
-  const first = await invoke(resourceHandler, { room: room.pin, player: "template-team", stage: "configure", resource: "evaluations", amount: 2, reservationId });
-  const duplicate = await invoke(resourceHandler, { room: room.pin, player: "template-team", stage: "configure", resource: "evaluations", amount: 2, reservationId });
+  const first = await invoke(resourceHandler, { teamToken, room: room.pin, player: "template-team", stage: "configure", resource: "evaluations", amount: 2, reservationId });
+  const duplicate = await invoke(resourceHandler, { teamToken, room: room.pin, player: "template-team", stage: "configure", resource: "evaluations", amount: 2, reservationId });
   assert.equal(first.statusCode, 201);
   assert.equal(duplicate.statusCode, 200);
   assert.equal(duplicate.body.status, "already-reserved");
@@ -53,20 +53,27 @@ test("submission intake validates required artifacts and stores hashes", async (
   const room = created.body.room;
   const hostToken = created.body.hostToken;
   await invoke(roomHandler, { action: "start", pin: room.pin, hostToken });
-  await invoke(roomHandler, { action: "join", pin: room.pin, player: "submit-team" });
-  const missing = await invoke(submissionHandler, { room: room.pin, player: "submit-team", stage: "submit", files: [] });
+  const { body: { teamToken } } = await invoke(roomHandler, { action: "join", pin: room.pin, player: "submit-team" });
+  await invoke(roomHandler, { action: "unlock", stage: "submit", pin: room.pin, hostToken });
+  const missing = await invoke(submissionHandler, { teamToken, room: room.pin, player: "submit-team", stage: "submit", files: [] });
   assert.equal(missing.statusCode, 409);
-  const valid = await invoke(submissionHandler, { room: room.pin, player: "submit-team", stage: "submit", files: [{ name: "predictions.csv", bytes: 100, mimeType: "text/csv" }], manifest: null });
+  const valid = await invoke(submissionHandler, { teamToken, room: room.pin, player: "submit-team", stage: "submit", files: [{ name: "predictions.csv", bytes: 100, mimeType: "text/csv" }], manifest: null });
   assert.equal(valid.statusCode, 201);
   assert.match(valid.body.contentSha256, /^[a-f0-9]{64}$/);
   await invoke(roomHandler, { action: "close", pin: room.pin, hostToken });
 });
 
 test("generic notebook API generates an IPYNB contract", async () => {
-  const res = await invoke(notebookHandler, { eventId: "synthetic-ml", roomId: "123456", teamId: "team-a", stageId: "execute", datasetVersion: "1.0.0", parameters: { mode: "template" } });
+  const created = await invoke(roomHandler, { action: "create", eventId: "synthetic-ml" });
+  const { room: { pin }, hostToken } = created.body;
+  await invoke(roomHandler, { action: "start", pin, hostToken });
+  await invoke(roomHandler, { action: "unlock", pin, hostToken, stage: "execute" });
+  const joined = await invoke(roomHandler, { action: "join", pin, player: "team-a" });
+  const res = await invoke(notebookHandler, { teamToken: joined.body.teamToken, eventId: "synthetic-ml", roomId: pin, teamId: "team-a", stageId: "execute", datasetVersion: "1.0.0", parameters: { mode: "template" } });
   assert.equal(res.statusCode, 200);
   const notebook = JSON.parse(res.body.notebook);
   assert.equal(notebook.nbformat, 4);
   assert.equal(notebook.cells[0].metadata.stableCellId, "template-execution");
   assert.ok(res.body.manifest);
+  await invoke(roomHandler, { action: "close", pin, hostToken });
 });

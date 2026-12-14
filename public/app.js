@@ -8,20 +8,26 @@ form.addEventListener("submit", async event => {
   button.disabled = true;
   message.textContent = "Joining room…";
   try {
+    const pin = values.room.trim();
+    const player = values.player.trim();
+    const saved = JSON.parse(sessionStorage.getItem("competition-session") || "null");
+    const resume = saved?.room === pin && saved.player === player && saved.teamToken;
     const response = await fetch("/api/room", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "join",
-        pin: values.room.replace(/\s/g, ""),
-        player: values.player.trim()
+        action: resume ? "reconnect" : "join",
+        pin,
+        player,
+        teamToken: resume || undefined
       })
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not join this room.");
     sessionStorage.setItem("competition-session", JSON.stringify({
       room: result.room.pin,
-      player: values.player.trim()
+      player,
+      teamToken: result.teamToken || resume
     }));
     window.location.assign("/template.html");
   } catch (error) {

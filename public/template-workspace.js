@@ -1,5 +1,5 @@
 const session = JSON.parse(sessionStorage.getItem("competition-session") || "null");
-if (!session?.room || !session?.player) window.location.replace("/");
+if (!session?.room || !session?.player || !session?.teamToken) window.location.replace("/");
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -32,18 +32,20 @@ function renderStages(stages, unlocks) {
 }
 
 async function boot() {
-  if (!session?.room || !session?.player) return;
+  if (!session?.room || !session?.player || !session?.teamToken) return;
   const roomResult = await request("/api/room", {
-    action: "get",
+    action: "reconnect",
     pin: session.room,
-    player: session.player
+    player: session.player,
+    teamToken: session.teamToken
   });
   const room = roomResult.room;
   eventDefinition = room.event;
   if (!eventDefinition) throw new Error("The event definition is unavailable for this room.");
   document.querySelector("#event-name").textContent = eventDefinition.name;
   document.querySelector("#event-description").textContent = `${eventDefinition.description || ""} · Version ${eventDefinition.version} · Room ${room.pin}`;
-  renderStages(eventDefinition.stages, room.stageUnlocks.players?.[session.player] || room.stageUnlocks.global);
+  const personal = room.stageUnlocks.players[session.player];
+  renderStages(eventDefinition.stages, [...room.stageUnlocks.global, ...(Array.isArray(personal) ? personal : [])]);
   const stageOptions = eventDefinition.stages.map(stage =>
     `<option value="${esc(stage.id)}">${esc(stage.name)}</option>`
   ).join("");
@@ -108,6 +110,7 @@ document.querySelector("#issue-notebook").addEventListener("click", async () => 
       eventId: eventDefinition.id,
       roomId: session.room,
       teamId: session.player,
+      teamToken: session.teamToken,
       stageId: document.querySelector("#submission-stage").value,
       datasetVersion,
       parameters
@@ -136,6 +139,7 @@ document.querySelector("#submit-artifact").addEventListener("click", async () =>
     const result = await request("/api/submissions", {
       room: session.room,
       player: session.player,
+      teamToken: session.teamToken,
       stage: document.querySelector("#artifact-stage").value,
       files: [file]
     });
