@@ -15,7 +15,10 @@ export function issueToken() {
 
 function verify(token, hash) {
   if (token == null || token === "") fail(401, "Session token required");
-  if (typeof token !== "string" || !hash || !timingSafeEqual(Buffer.from(digest(token)), Buffer.from(hash))) {
+  if (typeof token !== "string" || !hash || !/^[a-f0-9]{64}$/.test(hash)) {
+    fail(403, "Invalid session for this room");
+  }
+  if (!timingSafeEqual(Buffer.from(digest(token), "hex"), Buffer.from(hash, "hex"))) {
     fail(403, "Invalid session for this room");
   }
 }

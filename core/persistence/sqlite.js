@@ -117,7 +117,11 @@ database.exec(`
 const roomColumns = database.prepare("PRAGMA table_info(game_rooms)").all().map(column => column.name);
 if (!roomColumns.includes("event_id")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN event_id TEXT NOT NULL DEFAULT ''"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
+}
+if (!roomColumns.includes("started_at")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN started_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
+}
+if (!roomColumns.includes("closed_at")) {
   try { database.exec("ALTER TABLE game_rooms ADD COLUMN closed_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
 }
 if (!roomColumns.includes("dataset_version")) {

@@ -34,9 +34,6 @@ function renderRoom(room) {
     : "Waiting for participants.";
 
   const unlocked = new Set(room.stageUnlocks.global);
-  for (const stages of Object.values(room.stageUnlocks.players || {})) {
-    for (const stage of stages) unlocked.add(stage);
-  }
   document.querySelector("#stage-controls").innerHTML = room.event.stages.map(stage =>
     `<div class="tag ${unlocked.has(stage.id) ? "t-success" : "t-info"}">${esc(stage.name)} · ${esc(stage.id)} · ${unlocked.has(stage.id) ? "unlocked" : "locked"}${unlocked.has(stage.id) ? "" : ` <button type="button" data-unlock-stage="${esc(stage.id)}">Unlock</button>`}</div>`
   ).join(" ");
