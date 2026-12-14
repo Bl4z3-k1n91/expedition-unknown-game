@@ -4,11 +4,14 @@ import { createNotebookTemplateRegistry } from "../modules/notebooks/registry.js
 
 test("template versions coexist and generation uses the exact requested release", () => {
   const registry = createNotebookTemplateRegistry();
-  registry.registerNotebookTemplate("classification", { version: "1.0.0", generate: input => ({ release: 1, input }) });
+  registry.registerNotebookTemplate("classification", {
+    version: "1.0.0", generate: input => ({ release: 1, input }),
+    configurationSchema: { type: "object", properties: { seed: { type: "integer" } } }
+  });
   registry.registerNotebookTemplate("classification", { version: "2.0.0", generate: () => ({ release: 2 }) });
   registry.registerNotebookTemplate("rag", { version: "1.0.0", generate: () => "rag notebook" });
   const input = { parameters: { seed: 42 } };
-  assert.deepEqual(registry.generateNotebook("classification", "1.0.0", input), { release: 1, input });
+  assert.deepEqual(registry.generateNotebook("classification", "1.0.0", input), { release: 1, input: { ...input, datasetReferences: null } });
   assert.deepEqual(registry.generateNotebook("classification", "2.0.0"), { release: 2 });
   assert.equal(registry.generateNotebook("rag", "1.0.0"), "rag notebook");
   assert.throws(() => registry.getNotebookTemplate("classification", "3.0.0"), /Unknown notebook template/);

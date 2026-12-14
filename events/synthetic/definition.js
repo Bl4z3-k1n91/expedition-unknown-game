@@ -20,5 +20,6 @@ export const syntheticEvent = defineEvent({
   datasetId: "synthetic-ml",
   datasetVersion: "1.0.0",
   notebookTemplateId: "generic-notebook-v1",
-  notebookTemplateVersion: "1.0.0"
+  notebookTemplateVersion: "1.1.0",
+  notebookDatasetBindings: { training: "train.csv", test: "test.csv" }
 });

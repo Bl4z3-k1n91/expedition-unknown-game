@@ -76,12 +76,35 @@ test("generic notebook API generates an IPYNB contract", async () => {
   assert.equal(res.statusCode, 200);
   const notebook = JSON.parse(res.body.notebook);
   assert.equal(notebook.nbformat, 4);
-  assert.equal(notebook.cells[0].metadata.stableCellId, "template-execution");
+  assert.equal(notebook.cells[0].metadata.stableCellId, "dataset-loader");
   assert.ok(res.body.manifest);
-  assert.equal(res.body.templateVersion, "1.0.0");
+  assert.equal(res.body.templateVersion, "1.1.0");
   const manifest = verifyManifest(res.body.manifest);
   assert.equal(manifest.templateId, "generic-notebook-v1");
-  assert.equal(manifest.templateVersion, "1.0.0");
+  assert.equal(manifest.templateVersion, "1.1.0");
+  assert.deepEqual(manifest.configuration, { mode: "template", randomState: 42 });
+  assert.equal(manifest.datasetReferences.id, "synthetic-ml");
+  assert.deepEqual(manifest.datasetReferences.files.map(file => file.name), ["train.csv", "test.csv"]);
+  assert.ok(!JSON.stringify(res.body).includes("test_truth.csv"));
+  for (const parameters of [null, [], { randomState: "42" }, { mode: "other" }, { model: "arbitrary" }]) {
+    const rejected = await invoke(notebookHandler, { teamToken: joined.body.teamToken, eventId: "synthetic-ml", roomId: pin,
+      teamId: "team-a", stageId: "execute", parameters });
+    assert.equal(rejected.statusCode, 400);
+    assert.equal(rejected.body.notebook, undefined);
+    assert.equal(rejected.body.manifest, undefined);
+  }
+  const mismatched = await invoke(notebookHandler, { teamToken: joined.body.teamToken, eventId: "synthetic-ml", roomId: pin,
+    teamId: "team-a", stageId: "execute", datasetId: "other" });
+  assert.equal(mismatched.statusCode, 409);
+  for (const datasetVersion of [null, "", "2.0.0"]) {
+    const rejected = await invoke(notebookHandler, { teamToken: joined.body.teamToken, eventId: "synthetic-ml", roomId: pin,
+      teamId: "team-a", stageId: "execute", datasetVersion });
+    assert.equal(rejected.statusCode, 409);
+  }
+  const injected = await invoke(notebookHandler, { teamToken: joined.body.teamToken, eventId: "synthetic-ml", roomId: pin,
+    teamId: "team-a", stageId: "execute", datasetReferences: { root: "server-secret", files: ["test_truth.csv"] } });
+  assert.equal(injected.statusCode, 200);
+  assert.ok(!injected.body.notebook.includes("server-secret"));
   await invoke(roomHandler, { action: "close", pin, hostToken });
 });
 
