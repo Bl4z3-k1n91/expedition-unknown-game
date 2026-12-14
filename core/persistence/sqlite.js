@@ -27,6 +27,13 @@ database.exec(`
     joined_at INTEGER NOT NULL,
     PRIMARY KEY (room_pin, name)
   );
+  CREATE TABLE IF NOT EXISTS team_sessions (
+    room_pin TEXT NOT NULL,
+    player_name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    PRIMARY KEY (room_pin, player_name),
+    FOREIGN KEY (room_pin, player_name) REFERENCES game_players(room_pin, name) ON DELETE CASCADE
+  );
   CREATE TABLE IF NOT EXISTS game_progress (
     room_pin TEXT NOT NULL,
     player_name TEXT NOT NULL,
