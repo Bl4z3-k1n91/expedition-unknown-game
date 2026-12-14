@@ -10,17 +10,18 @@ const response = () => ({ statusCode: 200, body: null, status(code) { this.statu
 test("scores endpoint persists normalized score rows and activity records", async () => {
   const room = String(Math.floor(100000 + Math.random() * 900000));
   const player = `score-${randomUUID().slice(0, 8)}`;
+  const hostToken = randomUUID();
   const now = Date.now();
-  database.prepare("INSERT INTO game_rooms (pin, host_token, mission_seed, event_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(room, randomUUID(), randomUUID(), "synthetic-ml", now + 60_000, now);
+  database.prepare("INSERT INTO game_rooms (pin, host_token, mission_seed, event_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(room, hostToken, randomUUID(), "synthetic-ml", now + 60_000, now);
   database.prepare("INSERT INTO game_players (room_pin, name, joined_at) VALUES (?, ?, ?)").run(room, player, now);
   try {
     const write = response();
-    await scoresHandler({ method: "POST", body: { room, player, stage: "execute", payload: { score: 74, credits: 12, timeTakenSeconds: 91 } }, url: "/api/scores" }, write);
+    await scoresHandler({ method: "POST", body: { room, hostToken, player, stage: "execute", payload: { score: 74, credits: 12, timeTakenSeconds: 91 } }, url: "/api/scores" }, write);
     assert.equal(write.statusCode, 200);
     assert.equal(write.body.score.score, 74);
 
     const read = response();
-    await scoresHandler({ method: "GET", body: {}, url: `/api/scores?room=${room}` }, read);
+    await scoresHandler({ method: "GET", headers: { authorization: `Bearer ${hostToken}` }, url: `/api/scores?room=${room}` }, read);
     assert.equal(read.statusCode, 200);
     assert.deepEqual(read.body.scores.map(item => item.stage), ["execute"]);
     assert.equal(read.body.scores[0].credits, 12);

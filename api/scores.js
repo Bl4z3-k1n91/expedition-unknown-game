@@ -1,12 +1,12 @@
-import { clean, json } from "./_gateway.js";
+import { requireHost, requireMember, requireRoom } from "../core/rooms/access.js";
+import { json } from "./_gateway.js";
 import { database, logActivity, transaction } from "../db/sqlite.js";
 import "../events/index.js";
 import { getEvent } from "../events/index.js";
 
 const numeric = value => value === undefined || value === null || value === "" ? null : Number(value);
-const roomExists = room => database.prepare("SELECT pin FROM game_rooms WHERE pin = ? AND expires_at > ?").get(room, Date.now());
-const playerExists = (room, player) => database.prepare("SELECT 1 FROM game_players WHERE room_pin = ? AND name = ?").get(room, player);
 const decode = row => ({
+  ...JSON.parse(row.payload),
   room: row.room_pin,
   player: row.player_name,
   stage: row.stage,
@@ -18,28 +18,33 @@ const decode = row => ({
   status: row.status,
   submittedAt: row.submitted_at,
   createdAt: row.created_at,
-  updatedAt: row.updated_at,
-  ...JSON.parse(row.payload)
+  updatedAt: row.updated_at
 });
 
 export default function handler(req, res) {
   const body = req.body || {};
   const url = new URL(req.url || "/api/scores", "http://localhost");
-  const room = clean(req.method === "GET" ? url.searchParams.get("room") : body.room, 6);
-  if (!room) return json(res, 400, { error: "room is required" });
-  if (!roomExists(room)) return json(res, 404, { error: "Room not found" });
+  if (!["GET", "POST"].includes(req.method)) return json(res, 405, { error: "GET or POST required" });
+  res.setHeader?.("Cache-Control", "no-store");
+  const room = req.method === "GET" ? url.searchParams.get("room") : body.room;
+  const bearer = req.headers?.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+  let roomRow;
+  try {
+    roomRow = requireRoom(room);
+    requireHost(roomRow, req.method === "GET" ? bearer : body.hostToken ?? bearer);
+    if (req.method === "POST") requireMember(roomRow, body.player);
+  } catch (error) {
+    return json(res, error.status || 500, { error: error.status ? error.message : "Score authorization failed" });
+  }
 
   if (req.method === "GET") {
-    const stage = clean(url.searchParams.get("stage"), 20);
+    const stage = url.searchParams.get("stage");
     const rows = database.prepare(`SELECT * FROM game_scores WHERE room_pin = ? ${stage ? "AND stage = ?" : ""} ORDER BY stage, updated_at, player_name`).all(...(stage ? [room, stage] : [room]));
     const activity = database.prepare("SELECT id, player_name AS player, event_type AS event, payload, created_at AS createdAt FROM game_activity_log WHERE room_pin = ? ORDER BY id DESC LIMIT 500").all(room).map(row => ({ ...row, payload: JSON.parse(row.payload) }));
     return json(res, 200, { room, scores: rows.map(decode), activity });
   }
-  if (req.method !== "POST") return json(res, 405, { error: "GET or POST required" });
 
-  const player = clean(body.player, 20), stage = clean(body.stage, 20), payload = body.payload;
-  const roomRow = database.prepare("SELECT event_id FROM game_rooms WHERE pin = ?").get(room);
-  if (!roomRow) return json(res, 404, { error: "Room not found" });
+  const { player, stage, payload } = body;
   let event;
   try {
     event = getEvent(roomRow.event_id);
@@ -48,7 +53,6 @@ export default function handler(req, res) {
   }
   const eventStages = event.stages.map(item => item.id);
   if (!player || !eventStages.includes(stage) || !payload || typeof payload !== "object" || Array.isArray(payload)) return json(res, 400, { error: "room, player, valid event stage, and score payload are required" });
-  if (!playerExists(room, player)) return json(res, 409, { error: "Player is not in this room" });
   const now = Date.now();
   const record = {
     score: numeric(payload.score),
