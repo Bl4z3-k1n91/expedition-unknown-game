@@ -7,6 +7,9 @@ import resourceHandler from "../api/resources.js";
 import notebookHandler from "../api/notebooks.js";
 import { randomUUID } from "node:crypto";
 import { database } from "../db/sqlite.js";
+import { verifyManifest } from "../core/integrity/manifest.js";
+import { defineEvent } from "../core/events/registry.js";
+import { registerNotebookTemplate } from "../modules/notebooks/index.js";
 
 const response = () => ({ statusCode: 200, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
 async function invoke(handler, body) { const res = response(); await handler({ method: "POST", body, url: "/" }, res); return res; }
@@ -75,5 +78,36 @@ test("generic notebook API generates an IPYNB contract", async () => {
   assert.equal(notebook.nbformat, 4);
   assert.equal(notebook.cells[0].metadata.stableCellId, "template-execution");
   assert.ok(res.body.manifest);
+  assert.equal(res.body.templateVersion, "1.0.0");
+  const manifest = verifyManifest(res.body.manifest);
+  assert.equal(manifest.templateId, "generic-notebook-v1");
+  assert.equal(manifest.templateVersion, "1.0.0");
   await invoke(roomHandler, { action: "close", pin, hostToken });
+});
+
+test("notebook issuance keeps a room's template release after an event update", async t => {
+  const id = "version-pinning-test";
+  for (const version of ["1.0.0", "2.0.0"]) {
+    registerNotebookTemplate(id, { version, generate: () => JSON.stringify({ release: version }) });
+  }
+  const event = {
+    id, version: "1.0.0", stages: [{ id: "execute" }],
+    notebookTemplateId: id, notebookTemplateVersion: "1.0.0"
+  };
+  defineEvent(event);
+  const created = await invoke(roomHandler, { action: "create", eventId: id });
+  assert.equal(created.statusCode, 201);
+  const { room: { pin }, hostToken } = created.body;
+  t.after(() => invoke(roomHandler, { action: "close", pin, hostToken }));
+  await invoke(roomHandler, { action: "start", pin, hostToken });
+  const joined = await invoke(roomHandler, { action: "join", pin, player: "pinned-team" });
+  defineEvent({ ...event, version: "2.0.0", notebookTemplateVersion: "2.0.0" });
+  const res = await invoke(notebookHandler, {
+    roomId: pin, teamId: "pinned-team", teamToken: joined.body.teamToken,
+    eventId: id, stageId: "execute", templateId: "unknown", templateVersion: "2.0.0"
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(JSON.parse(res.body.notebook).release, "1.0.0");
+  assert.equal(verifyManifest(res.body.manifest).templateVersion, "1.0.0");
+  assert.equal(res.body.templateId, id);
 });

@@ -2,6 +2,8 @@ import "./generic-template.js";
 
 export {
   registerNotebookTemplate,
+  getNotebookTemplate,
+  listNotebookTemplates,
   generateNotebook,
-  notebookTemplateRegistry
+  createNotebookTemplateRegistry
 } from "./registry.js";

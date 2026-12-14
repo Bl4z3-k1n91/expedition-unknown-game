@@ -1,7 +1,8 @@
 import { registerNotebookTemplate } from "./registry.js";
 
 export const genericNotebookTemplate = registerNotebookTemplate("generic-notebook-v1", {
-  version: "1",
+  version: "1.0.0",
+  description: "Starter notebook placeholder for external execution.",
   generate: ({ parameters = {}, artifactContract = {} } = {}) => JSON.stringify({
     nbformat: 4,
     nbformat_minor: 5,

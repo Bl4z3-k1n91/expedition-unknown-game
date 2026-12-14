@@ -19,5 +19,6 @@ export const syntheticEvent = defineEvent({
   budgets: { evaluations: 8 },
   datasetId: "synthetic-ml",
   datasetVersion: "1.0.0",
-  notebookTemplateId: "generic-notebook-v1"
+  notebookTemplateId: "generic-notebook-v1",
+  notebookTemplateVersion: "1.0.0"
 });

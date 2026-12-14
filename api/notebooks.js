@@ -22,7 +22,7 @@ export default function handler(req, res) {
       return json(res, 409, { error: "Dataset version does not match the event contract." });
     }
     const outputContract = stage.artifactContract || null;
-    const notebook = generateNotebook(event.notebookTemplateId, {
+    const notebook = generateNotebook(event.notebookTemplateId, event.notebookTemplateVersion, {
       parameters: body.parameters || {},
       artifactContract: outputContract
     });
@@ -34,11 +34,12 @@ export default function handler(req, res) {
       teamId,
       stageId,
       datasetVersion: dataset?.version || null,
-      templateVersion: event.notebookTemplateId,
+      templateId: event.notebookTemplateId,
+      templateVersion: event.notebookTemplateVersion,
       sourceHash: createHash("sha256").update(notebook).digest("hex"),
       outputContract
     });
-    return json(res, 200, { eventId: event.id, templateId: event.notebookTemplateId, notebook, manifest });
+    return json(res, 200, { eventId: event.id, templateId: event.notebookTemplateId, templateVersion: event.notebookTemplateVersion, notebook, manifest });
   } catch (error) {
     return json(res, error.status || 400, { error: error.message });
   }
