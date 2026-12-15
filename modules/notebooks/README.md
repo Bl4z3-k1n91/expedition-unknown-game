@@ -201,6 +201,7 @@ same authorization checks. Client-chosen notebook IDs are rejected. API response
 `notebook` and `manifest` and add `notebookId`, `requestId`, `issuedAt`, `filename`,
 `outputContract` and `editingPolicy`. The UI's existing notebook download still works;
 the sample exporter additionally creates a manifest file and manual-test instructions.
+The participant workspace also offers a `manifest.json` download button after issuance.
 
 Importing `issuance-store.js` creates the additive `competition_notebook_issuances` table
 if absent. It stores original notebook/manifest bytes and a unique request key, with a
@@ -217,7 +218,7 @@ remain replaceable integrity-service responsibilities.
 
 ## Classification demo and manual test
 
-The `notebook-demo` event uses `tabular-classification@1.0.0` and the tiny existing
+The `notebook-demo` event uses `tabular-classification@1.1.0` and the tiny existing
 public synthetic dataset. It offers Decision Tree or Random Forest, seed, folds, tree
 count and numeric-feature selection. Median imputation is fitted inside each CV fold.
 One approved candidate is cross-validated, then refitted on all training rows; the
@@ -228,6 +229,24 @@ names are configured differently. Features must exclude the distinct ID and targ
 The demo emits `predictions.csv`, `training_metrics.json`, `search_results.csv` and a
 checksum inventory. Only the notes cell is editable. The first two generic releases
 remain available with their original placeholder behavior.
+
+Release `1.1.0` adds a final protected packaging cell and a standalone generated
+`package_submission.py`. It preserves the `1.0.0` template for already-pinned rooms.
+The helper reads the issued manifest's output contract and creates `submission.zip`
+with exactly the six required files; no data inputs, helper scripts or preview files
+are included. It checks safe filenames, byte limits, execution evidence, protected
+sources, schemas/CSV shape and existing artifact checksums before writing atomically.
+It never executes uploaded code, downloads data or creates new signatures. Offline
+manifest decoding is not signature authentication; the server still verifies HMAC and
+the stored issuance at intake. Full schema checking remains the server checker's job.
+
+A running kernel cannot reliably read its frontend's unsaved notebook. After Run All,
+save/download the executed notebook as `submission.ipynb` alongside `manifest.json`,
+then rerun the packaging cell or run `python package_submission.py`. On the initial
+run, a stale/unexecuted saved notebook produces instructions rather than a partial ZIP.
+On Kaggle/Colab, upload the downloaded executed notebook back into the working directory
+or package the downloaded files locally. The local sample execution utility saves the
+executed notebook before invoking the helper automatically.
 
 ```powershell
 node scripts/generate-notebook-sample.mjs tmp/manual-notebook

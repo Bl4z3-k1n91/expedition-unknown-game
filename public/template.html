@@ -18,7 +18,8 @@
       <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">NOTEBOOK</span><h2 class="card-title">Issue the event notebook</h2></div></div>
         <label>Notebook parameters (JSON)<textarea id="notebook-parameters" rows="4">{}</textarea></label>
         <label>Stage<select id="submission-stage"></select></label>
-        <button id="issue-notebook" class="btn btn--primary" type="button">Generate notebook</button><pre id="notebook-result"></pre>
+        <button id="issue-notebook" class="btn btn--primary" type="button">Generate notebook</button>
+        <button id="download-manifest" class="btn btn--ghost" type="button" disabled>Download manifest.json</button><pre id="notebook-result"></pre>
       </article>
       <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">SUBMISSION</span><h2 class="card-title">Register artifact metadata</h2></div></div>
         <p>Register files created by your external execution. This endpoint records metadata and checks the event contract; it does not transfer file contents.</p>

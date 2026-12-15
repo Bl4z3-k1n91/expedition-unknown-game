@@ -37,7 +37,7 @@ test("issuance persists, retries exactly, re-downloads across process restarts a
   const manifest = verifyManifest(first.manifest);
   assert.match(first.notebookId, /^[a-f0-9-]{36}$/);
   assert.equal(manifest.templateId, "tabular-classification");
-  assert.equal(manifest.cells.length, 6);
+  assert.equal(manifest.cells.length, 7);
   assert.equal(manifest.editingPolicy.mode, "restricted");
   assert.equal(manifest.configuration.randomState, 42);
   assert.ok(!first.notebook.includes(request.teamToken));
@@ -48,7 +48,7 @@ test("issuance persists, retries exactly, re-downloads across process restarts a
   post(notebooks, { ...request, action: "download", notebookId: first.notebookId, teamId: "beta", teamToken: other.teamToken }, 404);
   post(notebooks, { ...request, teamToken: "invalid" }, 403);
   post(notebooks, { ...request, notebookId: "chosen-by-client" }, 400);
-  const context = { eventId: request.eventId, eventVersion: "1.0.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
+  const context = { eventId: request.eventId, eventVersion: "1.1.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
   const restarted = spawnSync(process.execPath, ["--input-type=module", "-e", `
     import { notebookIssuanceService } from './modules/notebooks/issuance.js';
     const result = notebookIssuanceService.download(process.argv[1], JSON.parse(process.argv[2]));
@@ -128,7 +128,7 @@ test("signing failures leave no issuance or audit row", t => {
   const template = getNotebookTemplate("generic-notebook-v1", "1.1.0");
   const datasetReferences = resolveNotebookDatasets({ datasetId: "synthetic-ml", datasetVersion: "1.0.0", inputs: template.datasetInputs,
     bindings: { training: "train.csv", test: "test.csv" } });
-  const context = { eventId: request.eventId, eventVersion: "1.0.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
+  const context = { eventId: request.eventId, eventVersion: "1.1.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
   const service = createNotebookIssuanceService({ store: sqliteIssuanceStore, sign() { throw new Error("signer unavailable"); } });
   assert.throws(() => service.issue({ template, context, requestId: request.requestId, input: { datasetReferences } }), /signer unavailable/);
   assert.equal(database.prepare("SELECT count(*) AS count FROM competition_notebook_issuances WHERE room_pin = ?").get(request.roomId).count, 0);

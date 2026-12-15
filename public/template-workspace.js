@@ -22,6 +22,17 @@ async function request(path, body) {
 let eventDefinition;
 let datasetId;
 let datasetVersion;
+let notebookManifest = null;
+
+document.querySelector("#download-manifest").addEventListener("click", () => {
+  if (!notebookManifest) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ token: notebookManifest }, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "manifest.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 
 function renderStages(stages, unlocks) {
   document.querySelector("#stage-list").innerHTML = stages.map(stage => {
@@ -101,6 +112,8 @@ document.querySelector("#dataset-files").addEventListener("click", async event =
 
 document.querySelector("#issue-notebook").addEventListener("click", async () => {
   const output = document.querySelector("#notebook-result");
+  notebookManifest = null;
+  document.querySelector("#download-manifest").disabled = true;
   try {
     const parameters = JSON.parse(document.querySelector("#notebook-parameters").value || "{}");
     if (!parameters || typeof parameters !== "object" || Array.isArray(parameters)) {
@@ -122,7 +135,9 @@ document.querySelector("#issue-notebook").addEventListener("click", async () => 
     link.download = `${eventDefinition.id}-notebook.ipynb`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    output.textContent = `Notebook downloaded. Signed manifest:\n${result.manifest}`;
+    notebookManifest = result.manifest;
+    document.querySelector("#download-manifest").disabled = false;
+    output.textContent = "Notebook downloaded. Download manifest.json and keep it with this notebook for submission.";
   } catch (error) {
     output.textContent = error.message;
   }

@@ -1,6 +1,7 @@
 """Local test utility: execute an organizer-generated sample, never untrusted uploads."""
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -40,6 +41,8 @@ def execute_sample(directory):
                 manager.shutdown_kernel(now=True)
     nbformat.validate(notebook)
     nbformat.write(notebook, notebook_path)
+    if any(cell.id == "package-submission" for cell in notebook.cells):
+        subprocess.run([sys.executable, str(directory / "package_submission.py"), str(directory)], check=True)
     return notebook
 
 

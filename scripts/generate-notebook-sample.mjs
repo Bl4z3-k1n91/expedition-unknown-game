@@ -5,6 +5,7 @@ import roomHandler from "../api/room.js";
 import notebookHandler from "../api/notebooks.js";
 import { readPublicDatasetFile } from "../modules/datasets/dataset-registry.js";
 import { verifyManifest } from "../core/integrity/manifest.js";
+import { SUBMISSION_PACKAGER } from "../modules/notebooks/packaging.js";
 
 const destination = process.argv[2];
 if (!destination) throw new Error("Usage: node scripts/generate-notebook-sample.mjs <new-output-directory>");
@@ -25,6 +26,7 @@ const details = verifyManifest(issued.manifest);
 fs.writeFileSync(path.join(directory, "submission.ipynb"), issued.notebook);
 fs.writeFileSync(path.join(directory, "manifest.json"), JSON.stringify({ token: issued.manifest }, null, 2));
 fs.writeFileSync(path.join(directory, "manifest-details.json"), JSON.stringify(details, null, 2));
+fs.writeFileSync(path.join(directory, "package_submission.py"), SUBMISSION_PACKAGER);
 for (const name of ["train.csv", "test.csv"]) fs.writeFileSync(path.join(directory, name), readPublicDatasetFile("synthetic-ml", "1.0.0", name).contents);
 fs.writeFileSync(path.join(directory, "README.txt"), `Notebook generator manual sample
 
@@ -35,7 +37,10 @@ fs.writeFileSync(path.join(directory, "README.txt"), `Notebook generator manual 
    notebook as submission.ipynb, preserving cell IDs and competition metadata.
 3. Keep predictions.csv, training_metrics.json, search_results.csv and
    artifact_checksums.json alongside submission.ipynb and manifest.json.
-4. From the repository, verify with:
+4. Rerun the final packaging cell after saving, or run python package_submission.py
+   in this folder. Upload submission.zip. It contains only the six required files,
+   not datasets, the helper script, README or manifest-details.json.
+5. From the repository, verify with:
    node scripts/verify-notebook-sample.mjs "${directory}"
    Use the same COMPETITION_DB_PATH and COMPETITION_SIGNING_SECRET as generation.
 
