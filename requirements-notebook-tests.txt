@@ -1,0 +1,5 @@
+# Local test execution only; never run participant uploads with this utility.
+-r requirements-local.txt
+nbformat>=5.7
+nbclient>=0.10
+ipykernel>=6

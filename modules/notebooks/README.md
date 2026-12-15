@@ -123,5 +123,130 @@ new notebooks; recreate those rooms between events. No database migration is req
 Run `npm test` for validation, dataset binding and API tests. Run
 `python -m unittest discover -s tests -p "test_notebook_loaders.py" -v` for actual generated
 Python execution, including a complete starter notebook, modified files, malformed CSV
-and a simulated Kaggle mount. Cell editing policies, output contracts, training templates
-and complete issuance verification remain separate work.
+and a simulated Kaggle mount.
+
+## Notebook builder and editing policies
+
+`buildNotebook(template, input, identity)` validates input, merges output contracts and
+builds an IPYNB v4.5 notebook. Cells must declare deterministic unique `id` values;
+the legacy `metadata.stableCellId` is materialized as `id` during generation only.
+The notebook records its server-generated notebook ID and template release in
+`metadata.competition`. Issued code cells start unexecuted; generation never runs Python.
+
+Templates may declare an `editingPolicy`:
+
+- `immutable`: no issued sources or structure may change.
+- `restricted`: only `editableCellIds` may change source.
+- `editable`: all issued cell sources may change.
+
+All modes reject additions, deletions and reordering by default. `allowAdditions`,
+`allowDeletions` and `allowReordering` must be explicitly enabled; immutable mode forbids
+them. Restricted deletion applies only to editable cells. Cell types and IDs must remain
+valid. Metadata/outputs cannot change the signed editing permissions.
+
+The canonical cell hash is SHA-256 of recursively key-sorted JSON containing `id`,
+`type` and joined `source`, with CRLF/CR normalized to LF. Other whitespace is preserved.
+The overall `sourceHash` covers protected cell descriptors sorted by ASCII cell ID;
+the signed descriptor list separately pins original order. Execution counts, outputs
+and incidental metadata do not participate in protected-source hashes. `notebookSha256`
+records exact originally issued bytes for evidence, not executed-notebook comparison.
+
+`verifyNotebookPolicy(notebook, authenticatedManifest, { requireExecuted })` is a pure
+policy check. Its manifest must already be authenticated. When `requireExecuted` is
+true, every nonempty code cell needs a positive execution count and no error outputs.
+These are evidence-format checks; execution metadata can be fabricated and cannot
+prove computational provenance.
+
+## Output contracts and submission handoff
+
+Template `outputContract.requiredFiles` describes artifacts by safe filename, format,
+MIME type, byte limit and optional schema. CSV schemas declare `requiredColumns` and
+optional unique `idColumn`; JSON schemas use the configuration-schema subset above.
+Stage-required files are merged with template files; the stricter size limit wins and
+conflicting formats/schemas fail. Notebook packages also require:
+
+- `submission.ipynb`: the executed notebook saved by the participant.
+- `manifest.json`: `{ "token": "<signed manifest>" }`, supplied by the issuance API.
+- `artifact_checksums.json`: checksums/byte sizes for generated data artifacts only.
+
+The checksum inventory deliberately excludes itself, the saved notebook and manifest.
+Submission intake must hash all received bytes independently. The output checker
+`validateOutputArtifacts` rejects missing/duplicate/unexpected files, malformed schemas,
+oversized content, duplicate CSV IDs and inconsistent checksum inventories. It must be
+combined with identity, signature and cell verification, not used as proof of execution.
+
+`notebookIssuanceService.verifyHandoff({ notebook, manifest, context })` authenticates
+the token through the existing integrity module, matches it to its stored issuance and
+the authenticated event/room/team/stage, and applies the executed-notebook policy check.
+Sriram's byte-upload service can call this plus `validateOutputArtifacts` before dispatch
+to evaluation. The existing `/api/submissions` remains metadata-only: this change does
+not claim that route now receives artifact bytes or invokes these new handoff checks.
+Scores must still come from Sairam's independent evaluator rather than reported metrics.
+
+## Persistent issuance and signing adapter
+
+`POST /api/notebooks` defaults to `action: "issue"`. Supply a `requestId` for retry safety.
+The server authenticates the team and unlocked stage, builds the pinned template,
+creates a UUID, and signs a manifest through the existing `signManifest` function.
+The manifest binds identity, timestamp, template/dataset versions, approved settings,
+public dataset references, cell descriptors, editing policy, output contract and hashes.
+No signing secret, host token or team token is serialized into the notebook or record.
+`createNotebookIssuanceService({ store, sign, verify })` supports replacement storage and
+signing adapters. The current adapters are synchronous, using the local SQLite service.
+
+The record and audit entry are saved in one transaction. Repeating a request ID within
+the same room/team/stage returns the original bytes; different settings under that ID
+return 409. `action: "download"` with `notebookId` returns those saved bytes after the
+same authorization checks. Client-chosen notebook IDs are rejected. API responses retain
+`notebook` and `manifest` and add `notebookId`, `requestId`, `issuedAt`, `filename`,
+`outputContract` and `editingPolicy`. The UI's existing notebook download still works;
+the sample exporter additionally creates a manifest file and manual-test instructions.
+
+Importing `issuance-store.js` creates the additive `competition_notebook_issuances` table
+if absent. It stores original notebook/manifest bytes and a unique request key, with a
+foreign key to the team. Close/expiry preserves records; explicitly deleting the room
+cascades their deletion. Existing room/submission tables are not modified. Rollback:
+stop the service, export any records to preserve, and drop only this module-owned table
+before reverting the feature. It is recreated if the feature is loaded again.
+
+Credit charging is not added by this change. Use Rohith's authoritative reservation
+service when connecting priced templates. Stage permission checks are reused; server
+deadline orchestration remains the stage-service owner's contract. Multi-instance
+hosting still requires a shared persistence adapter. Manifest signing and verification
+remain replaceable integrity-service responsibilities.
+
+## Classification demo and manual test
+
+The `notebook-demo` event uses `tabular-classification@1.0.0` and the tiny existing
+public synthetic dataset. It offers Decision Tree or Random Forest, seed, folds, tree
+count and numeric-feature selection. Median imputation is fitted inside each CV fold.
+One approved candidate is cross-validated, then refitted on all training rows; the
+search-results file records that one candidate. This is not Clearway's timed model search.
+Prediction output columns are the demo contract's `id,label` even when input column
+names are configured differently. Features must exclude the distinct ID and target.
+
+The demo emits `predictions.csv`, `training_metrics.json`, `search_results.csv` and a
+checksum inventory. Only the notes cell is editable. The first two generic releases
+remain available with their original placeholder behavior.
+
+```powershell
+node scripts/generate-notebook-sample.mjs tmp/manual-notebook
+# Open submission.ipynb, run all cells and save it as submission.ipynb in that folder.
+# Or execute the trusted organizer-generated sample locally:
+python scripts/execute-notebook-sample.py tmp/manual-notebook
+node scripts/verify-notebook-sample.mjs tmp/manual-notebook
+```
+
+Use the same `COMPETITION_DB_PATH` and signing secret for generation and verification.
+The exporter refuses to overwrite an existing sample directory. Disposable sample files
+are not committed. `manifest-details.json` is a readable preview, never a trusted manifest.
+Install `requirements-notebook-tests.txt` for the optional local Jupyter execution test:
+
+```powershell
+python -m unittest discover -s tests -p test_notebook_generator.py -v
+```
+
+This custom test creates an isolated database, issues a real notebook through the API,
+executes it in a temporary Jupyter kernel, validates actual artifacts and tests tampering.
+The execution utility is for trusted organizer-generated samples only; never expose it
+as an uploaded-notebook execution endpoint.

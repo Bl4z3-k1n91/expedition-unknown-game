@@ -111,7 +111,10 @@ test("generic notebook API generates an IPYNB contract", async () => {
 test("notebook issuance keeps a room's template release after an event update", async t => {
   const id = "version-pinning-test";
   for (const version of ["1.0.0", "2.0.0"]) {
-    registerNotebookTemplate(id, { version, generate: () => JSON.stringify({ release: version }) });
+    registerNotebookTemplate(id, { version, generate: () => JSON.stringify({
+      nbformat: 4, nbformat_minor: 5, metadata: { release: version },
+      cells: [{ id: "version-note", cell_type: "markdown", metadata: {}, source: [version] }]
+    }) });
   }
   const event = {
     id, version: "1.0.0", stages: [{ id: "execute" }],
@@ -130,7 +133,7 @@ test("notebook issuance keeps a room's template release after an event update", 
     eventId: id, stageId: "execute", templateId: "unknown", templateVersion: "2.0.0"
   });
   assert.equal(res.statusCode, 200);
-  assert.equal(JSON.parse(res.body.notebook).release, "1.0.0");
+  assert.equal(JSON.parse(res.body.notebook).metadata.release, "1.0.0");
   assert.equal(verifyManifest(res.body.manifest).templateVersion, "1.0.0");
   assert.equal(res.body.templateId, id);
 });

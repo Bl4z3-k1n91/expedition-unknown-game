@@ -1,11 +1,10 @@
 import { requireTeamStage, roomEvent } from "../core/rooms/access.js";
 import { json } from "./_gateway.js";
-import { createHash, randomUUID } from "node:crypto";
 import "../modules/datasets/index.js";
-import { generateNotebook, getNotebookTemplate, prepareNotebookInput } from "../modules/notebooks/index.js";
+import { getNotebookTemplate, prepareNotebookInput } from "../modules/notebooks/index.js";
 import { resolveNotebookDatasets } from "../modules/notebooks/datasets.js";
 import { getDataset } from "../modules/datasets/dataset-registry.js";
-import { signManifest } from "../core/integrity/manifest.js";
+import { notebookIssuanceService } from "../modules/notebooks/issuance.js";
 
 export default function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "POST required" });
@@ -18,6 +17,11 @@ export default function handler(req, res) {
     if (!event.notebookTemplateId) return json(res, 400, { error: "Event has no notebook template" });
     const stage = event.stages.find(item => item.id === stageId);
     if (!stage) return json(res, 400, { error: "Unknown event stage." });
+    const context = { eventId: event.id, eventVersion: event.version, roomId, teamId, stageId,
+      datasetId: event.datasetId || null, datasetVersion: room.dataset_version || null };
+    if (body.action === "download") return json(res, 200, notebookIssuanceService.download(body.notebookId, context));
+    if (body.action !== undefined && body.action !== "issue") return json(res, 400, { error: "Unknown notebook action." });
+    if (body.notebookId !== undefined) return json(res, 400, { error: "Notebook IDs are assigned by the server. Use action download to retrieve an issuance." });
     if (event.datasetId && !room.dataset_version) throw new Error("Room has no pinned dataset version.");
     const dataset = event.datasetId ? getDataset(event.datasetId, room.dataset_version) : null;
     if (body.datasetId !== undefined && body.datasetId !== dataset?.id) {
@@ -37,24 +41,7 @@ export default function handler(req, res) {
       datasetReferences,
       artifactContract: outputContract
     });
-    const notebook = generateNotebook(template.id, template.version, approved);
-    const manifest = signManifest({
-      notebookId: body.notebookId || randomUUID(),
-      eventId: event.id,
-      eventVersion: event.version,
-      roomId,
-      teamId,
-      stageId,
-      datasetVersion: dataset?.version || null,
-      datasetId: dataset?.id || null,
-      datasetReferences: approved.datasetReferences,
-      configuration: approved.parameters,
-      templateId: event.notebookTemplateId,
-      templateVersion: event.notebookTemplateVersion,
-      sourceHash: createHash("sha256").update(notebook).digest("hex"),
-      outputContract
-    });
-    return json(res, 200, { eventId: event.id, templateId: event.notebookTemplateId, templateVersion: event.notebookTemplateVersion, notebook, manifest });
+    return json(res, 200, notebookIssuanceService.issue({ template, input: approved, context, requestId: body.requestId }));
   } catch (error) {
     return json(res, error.status || 400, { error: error.message });
   }

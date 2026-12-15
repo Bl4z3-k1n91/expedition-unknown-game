@@ -36,6 +36,8 @@ export function createNotebookTemplateRegistry() {
     const template = Object.freeze({
       id, version: definition.version, description: definition.description || "",
       configurationSchema: freezeContract(configurationSchema), datasetInputs: freezeContract(datasetInputs),
+      editingPolicy: freezeContract(structuredClone(definition.editingPolicy ?? { mode: "immutable" })),
+      outputContract: freezeContract(structuredClone(definition.outputContract ?? { requiredFiles: [] })),
       generate: definition.generate,
       ...(definition.filename ? { filename: definition.filename } : {})
     });
