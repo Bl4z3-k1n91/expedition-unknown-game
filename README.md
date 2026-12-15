@@ -20,6 +20,36 @@ npm run dev
 Open `/host.html` to select a registered event and create a room. Participants join at `/` using
 the room PIN. The workspace renders stages and dataset contracts from the selected event.
 
+## RAGtron Round 1
+
+Run `python -m ragtron.prepare` once on the organizer laptop, then run `npm run dev`. Select
+**RAGtron: The Trial of ORACLE** at `/host.html`, create a room, share its PIN and the ARENA CLI
+download, and start the event when teams are ready. This path uses a single Node LAN server and
+Python 3.10+ on the organizer and team laptops. Use `RAGTRON_PYTHON` to select a different grader
+interpreter. If you generate the kit in a different directory, set `RAGTRON_DATA_DIR` to that path.
+
+After downloading `arena.py` into their own working directory, teams use:
+
+```text
+python arena.py doctor
+python arena.py login --server http://HOST:3000 --room PIN --team TEAM
+python arena.py pull r1
+python arena.py run r1
+python arena.py submit r1
+python arena.py status r1
+```
+
+The starter includes 3,000 fictional campus documents, 40 practice questions, and an offline
+retrieval baseline. Teams tune `r1/config.yaml` and can rerun practice locally. The official grader
+accepts configurations for its bundled BM25, TF-IDF, and hybrid retrievers. Custom Python code is
+outside this version’s official submission format. The 150 hidden questions and labels are in the
+organizer's `data/private/ragtron/r1/hidden.jsonl`. Keep that directory on the organizer machine.
+
+New submissions are accepted once every three minutes per team during the 40-minute round.
+The projector link on the host dashboard shows progress live. The round closes automatically at
+the deadline, or the host can close it early. After grading completes, the highest official
+recall@5 for each team is published out of 15 points. Scores stay hidden while the round is open.
+
 For local development, create `.env` from `.env.example` and set stable signing/evaluation secrets
 when testing those flows. The SQLite database is created at `data/competition.sqlite` by default;
 set `COMPETITION_DB_PATH` to use another path.
