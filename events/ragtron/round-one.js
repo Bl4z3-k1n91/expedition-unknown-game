@@ -50,9 +50,8 @@ function roundStage(room) {
   return stage;
 }
 
-function deadlines(room, stage) {
-  const { started_at: startedAt } = database.prepare("SELECT started_at FROM game_rooms WHERE pin = ?").get(room.pin);
-  return startedAt == null ? null : Math.min(startedAt + stage.durationSeconds * 1000, room.expires_at);
+function submissionDeadline(room, stage) {
+  return room.started_at == null ? null : room.started_at + stage.durationSeconds * 1000;
 }
 
 function releaseFor(pin) {
@@ -170,7 +169,7 @@ export function roundAction({ action, room: pin, player, teamToken, hostToken, s
     if (action === "submit" || action === "receipt") requireTeam(room, player, teamToken);
 
     const now = Date.now();
-    const deadline = deadlines(room, stage);
+    const deadline = submissionDeadline(room, stage);
     if (action === "finish") {
       if (deadline == null) fail(409, "Start Round 1 before closing it.");
       closeRound(pin, Math.min(now, deadline));
@@ -179,24 +178,33 @@ export function roundAction({ action, room: pin, player, teamToken, hostToken, s
     const board = roundBoard(room, stage, deadline, release);
     if (action === "submit") return submit(room, player, submissionId, config, board, now);
     if (action === "receipt") {
+      if (submissionId != null && typeof submissionId !== "string") fail(400, "Invalid submission ID.");
+      const id = submissionId ?? null;
       const receipt = database.prepare(`
         SELECT id, status FROM competition_submissions
-        WHERE room_pin = ? AND event_id = ? AND stage_id = ? AND player_name = ? AND id = ?
-      `).get(pin, eventId, stageId, player, typeof submissionId === "string" ? submissionId : null);
+        WHERE room_pin = ? AND event_id = ? AND stage_id = ? AND player_name = ? AND (? IS NULL OR id = ?)
+        ORDER BY submitted_at DESC, attempt DESC LIMIT 1
+      `).get(pin, eventId, stageId, player, id, id);
       return { submission: receipt ?? null, roundStatus: board.status,
-        score: board.status === "published" ? getOfficialScore(pin, player) : null };
+        score: receipt && board.status === "published" ? getOfficialScore(pin, player) : null };
     }
     return board;
   });
 }
 
 export function advanceDueRounds() {
-  const rooms = database.prepare(`
-    SELECT pin, expires_at, event_id, event_definition FROM game_rooms
-    WHERE status = 'started' AND event_id = ? AND expires_at > ?
-  `).all(eventId, Date.now());
-  for (const room of rooms) {
-    const stage = roundStage(room);
-    transaction(() => advanceRound(room, stage, deadlines(room, stage), Date.now()));
-  }
+  transaction(() => {
+    const rooms = database.prepare(`
+      SELECT room.pin, room.started_at, room.event_id, room.event_definition
+      FROM game_rooms AS room LEFT JOIN competition_round_releases AS release
+        ON release.room_pin = room.pin AND release.stage_id = ?
+      WHERE room.status = 'started' AND room.event_id = ? AND room.closed_at IS NULL
+        AND release.published_at IS NULL
+    `).all(stageId, eventId);
+    const now = Date.now();
+    for (const room of rooms) {
+      const stage = roundStage(room);
+      advanceRound(room, stage, submissionDeadline(room, stage), now);
+    }
+  });
 }

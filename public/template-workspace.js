@@ -23,6 +23,32 @@ let eventDefinition;
 let datasetId;
 let datasetVersion;
 
+function showRagtronHandoff() {
+  const panel = document.querySelector("#ragtron-handoff");
+  const command = document.querySelector("#ragtron-resume-command");
+  const tokenField = document.querySelector("#ragtron-team-token");
+  const message = document.querySelector("#ragtron-copy-status");
+  document.querySelector("#browser-workspace").style.display = "none";
+  command.textContent = `python arena.py login --server "${window.location.origin}" --room ${session.room} --team ${session.player} --resume`;
+  panel.hidden = false;
+
+  document.querySelector("#ragtron-copy-token").addEventListener("click", async () => {
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard access unavailable");
+      await navigator.clipboard.writeText(session.teamToken);
+      tokenField.value = "";
+      tokenField.hidden = true;
+      message.textContent = "Token copied. Paste it when the CLI prompts for it.";
+    } catch {
+      tokenField.value = session.teamToken;
+      tokenField.hidden = false;
+      tokenField.focus();
+      tokenField.select();
+      message.textContent = "Copy the selected token and paste it when the CLI prompts for it.";
+    }
+  });
+}
+
 function renderStages(stages, unlocks) {
   document.querySelector("#stage-list").innerHTML = stages.map(stage => {
     const unlocked = unlocks.includes(stage.id);
@@ -44,6 +70,10 @@ async function boot() {
   if (!eventDefinition) throw new Error("The event definition is unavailable for this room.");
   document.querySelector("#event-name").textContent = eventDefinition.name;
   document.querySelector("#event-description").textContent = `${eventDefinition.description || ""} · Version ${eventDefinition.version} · Room ${room.pin}`;
+  if (room.eventId === "ragtron") {
+    showRagtronHandoff();
+    return;
+  }
   const personal = room.stageUnlocks.players[session.player];
   renderStages(eventDefinition.stages, [...room.stageUnlocks.global, ...(Array.isArray(personal) ? personal : [])]);
   const stageOptions = eventDefinition.stages.map(stage =>
