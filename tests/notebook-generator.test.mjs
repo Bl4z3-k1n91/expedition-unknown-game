@@ -12,6 +12,7 @@ import { resolveNotebookDatasets } from "../modules/notebooks/datasets.js";
 import { createNotebookIssuanceService, notebookIssuanceService } from "../modules/notebooks/issuance.js";
 import { sqliteIssuanceStore } from "../modules/notebooks/issuance-store.js";
 import { normalizeOutputContract } from "../modules/notebooks/outputs.js";
+import { roundAction } from "../events/ragtron/round-one.js";
 
 function post(handler, body, expected = 200) {
   const res = { status(code) { this.code = code; return this; }, json(data) { this.data = data; } };
@@ -135,4 +136,22 @@ test("signing failures leave no issuance or audit row", t => {
   const service = createNotebookIssuanceService({ store: sqliteIssuanceStore, sign() { throw new Error("signer unavailable"); } });
   assert.throws(() => service.issue({ template, context, requestId: request.requestId, input: { datasetReferences } }), /signer unavailable/);
   assert.equal(database.prepare("SELECT count(*) AS count FROM competition_notebook_issuances WHERE room_pin = ?").get(request.roomId).count, 0);
+});
+
+test("notebook issuance coexists with the merged RAGtron room and storage services", t => {
+  const { request } = setup(t);
+  const created = post(room, { action: "create", eventId: "ragtron" }, 201);
+  const pin = created.room.pin;
+  t.after(() => database.prepare("DELETE FROM game_rooms WHERE pin = ?").run(pin));
+  const ragTeam = post(room, { action: "join", pin, player: "alpha" });
+  post(room, { action: "start", pin, hostToken: created.hostToken });
+  const issued = post(notebooks, request);
+  assert.equal(roundAction({ action: "board", room: pin }).status, "open");
+  const unsupported = post(notebooks, { eventId: "ragtron", roomId: pin, teamId: "alpha",
+    teamToken: ragTeam.teamToken, stageId: "r1" }, 400);
+  assert.equal(unsupported.error, "Event has no notebook template");
+  post(notebooks, { ...request, teamToken: ragTeam.teamToken }, 403);
+  assert.deepEqual(post(notebooks, { ...request, action: "download", notebookId: issued.notebookId }), issued);
+  assert.equal(database.prepare("SELECT count(*) AS count FROM competition_notebook_issuances WHERE room_pin = ?").get(pin).count, 0);
+  assert.equal(database.prepare("SELECT dataset_version FROM game_rooms WHERE pin = ?").get(request.roomId).dataset_version, "1.0.0");
 });

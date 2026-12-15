@@ -99,6 +99,27 @@ metadata. The notebook ID is only a lookup key. The manifest stays on the server
 The report contains the issuance ID and verified file sizes/hashes; independent evaluation
 must still score the predictions using private reference data.
 
+### Interface changes for dependent modules
+
+- Raw generation now uses `generateNotebook(id, version, { parameters, datasetReferences,
+  artifactContract })`; it returns notebook JSON text. The old two-argument call is replaced.
+  Use registry lookup/list functions instead of mutating the former exported Map.
+- Events must pin `notebookTemplateVersion`. Old room snapshots without this field cannot
+  issue new notebooks; recreate those rooms between events. Existing issued bytes are retained.
+- Manifest `templateId` and `templateVersion` are separate. `sourceHash` covers protected
+  cell descriptors; `notebookSha256` covers original bytes. Use the policy verifier for
+  executed notebooks, whose outputs and execution metadata necessarily change.
+- Results-transport responses omit the manifest token. Intake calls `verifyResultsSubmission`
+  with authenticated context and uploaded bytes; it returns verification records, not scores
+  or persisted uploads. Receiving/storing bytes and dispatching independent evaluation remain
+  submission/evaluation responsibilities. Credit reservations remain the resource service's job.
+- `createNotebookIssuanceService({ store, sign, verify })` accepts synchronous adapters.
+  The default store creates only its additive issuance table. Reuse the existing signing
+  service and configure `COMPETITION_SIGNING_SECRET` in production.
+
+The combined regression suite includes notebook issuance and the separately routed RAGtron
+event in the same database, with room/token isolation and unchanged RAGtron behavior.
+
 ## Run and test
 
 Run from the repository root in an activated Python/Miniconda environment:
