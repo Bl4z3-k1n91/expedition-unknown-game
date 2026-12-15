@@ -67,10 +67,10 @@ export function requireTeam(room, player, token) {
   verify(token, session?.token_hash);
 }
 
-export function requireTeamStage(pin, player, token, stage) {
+export function requireTeamStage(pin, player, token, stage, { allowLobby = false } = {}) {
   const room = requireRoom(pin);
   requireTeam(room, player, token);
-  if (room.status !== "started") fail(409, "Game is not active");
+  if (!allowLobby && room.status !== "started") fail(409, "Game is not active");
   if (typeof stage !== "string" || !stage) fail(400, "Stage required");
   const unlocked = database.prepare(`
     SELECT 1 FROM game_stage_unlocks

@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "node dev-server.js",
-    "build": "node --check dev-server.js && node --check public/app.js && node --check public/template-workspace.js && node --check public/host.js",
+    "build": "node --check dev-server.js && node --check public/app.js && node --check public/template-workspace.js && node --check public/clearway-archive.js && node --check public/host.js",
     "datasets:publish-private": "node scripts/publish-private-datasets.js",
     "test": "node --test tests/*.test.mjs"
   },

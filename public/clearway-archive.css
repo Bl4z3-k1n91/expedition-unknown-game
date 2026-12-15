@@ -1,0 +1,34 @@
+#archive-panel[hidden], #archive-form[hidden], #dataset-panel[hidden],
+#notebook-panel[hidden], #submission-panel[hidden] { display: none; }
+
+#archive-panel { padding: clamp(16px, 3vw, 32px); }
+.archive-header, .archive-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.archive-header { justify-content: space-between; }
+.archive-header h2, .archive-notes h3 { margin: 0; }
+#archive-clock { font: 600 1.1rem ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.archive-notes { max-width: 72ch; margin: 20px 0; }
+#archive-choices { min-width: 0; padding: 0; border: 0; }
+#archive-choices legend { font-weight: 600; margin-bottom: 12px; }
+.archive-fragments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 8px;
+}
+.archive-fragments label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.archive-fragments input { flex-shrink: 0; }
+.archive-fragments span { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.archive-actions { margin-top: 16px; }

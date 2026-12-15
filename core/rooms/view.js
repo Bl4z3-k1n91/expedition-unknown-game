@@ -11,7 +11,7 @@ export function roomView(room, { host = false, player = null } = {}) {
     eventId: event.id,
     datasetVersion,
     event: {
-      id: event.id, name: event.name, version: event.version,
+      id: event.id, name: event.name, version: event.version, description: event.description,
       datasetId: event.datasetId, datasetVersion, stages: event.stages
     },
     players: [],

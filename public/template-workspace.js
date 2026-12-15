@@ -1,3 +1,5 @@
+import { mountArchiveRound } from "./clearway-archive.js";
+
 const session = JSON.parse(sessionStorage.getItem("competition-session") || "null");
 if (!session?.room || !session?.player || !session?.teamToken) window.location.replace("/");
 
@@ -46,6 +48,13 @@ async function boot() {
   document.querySelector("#event-description").textContent = `${eventDefinition.description || ""} · Version ${eventDefinition.version} · Room ${room.pin}`;
   const personal = room.stageUnlocks.players[session.player];
   renderStages(eventDefinition.stages, [...room.stageUnlocks.global, ...(Array.isArray(personal) ? personal : [])]);
+  if (eventDefinition.stages.some(stage => stage.workspace === "archive-reconstruction")) {
+    for (const id of ["dataset-panel", "notebook-panel", "submission-panel"]) {
+      document.getElementById(id).hidden = true;
+    }
+    mountArchiveRound(request, session);
+    return;
+  }
   const stageOptions = eventDefinition.stages.map(stage =>
     `<option value="${esc(stage.id)}">${esc(stage.name)}</option>`
   ).join("");

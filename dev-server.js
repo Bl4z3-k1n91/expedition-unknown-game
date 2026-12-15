@@ -26,6 +26,7 @@ for (const envFile of [".env.local", ".env"]) {
 // 2. Import API route handlers
 const routes = {
   room: (await import("./api/room.js")).default,
+  "clearway-archive": (await import("./api/clearway-archive.js")).default,
   events: (await import("./api/events.js")).default,
   resources: (await import("./api/resources.js")).default,
   submissions: (await import("./api/submissions.js")).default,

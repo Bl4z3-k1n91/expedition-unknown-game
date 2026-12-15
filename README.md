@@ -20,6 +20,11 @@ npm run dev
 Open `/host.html` to select a registered event and create a room. Participants join at `/` using
 the room PIN. The workspace renders stages and dataset contracts from the selected event.
 
+Select **Signal Lost: Operation Clearway** to run Archive Reconstruction. The host starts the
+shared 15-minute clock and teams use the recovery notes to select three incident fragments.
+The server checks submissions and records scores in the host dashboard. Teams can retry incorrect
+bundles until the deadline. A correct bundle earns 100 points and an expired round earns zero.
+
 For local development, create `.env` from `.env.example` and set stable signing/evaluation secrets
 when testing those flows. The SQLite database is created at `data/competition.sqlite` by default;
 set `COMPETITION_DB_PATH` to use another path.

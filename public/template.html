@@ -5,6 +5,7 @@
   <title>Competition participant workspace</title>
   <link rel="stylesheet" href="/vendor/adminator/style.76ee5eee.css">
   <link rel="stylesheet" href="/host-dashboard.css">
+  <link rel="stylesheet" href="/clearway-archive.css">
 </head>
 <body>
   <main class="content">
@@ -15,12 +16,34 @@
     <section class="grid">
       <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">STAGES</span><h2 class="card-title">Dynamic stage timeline</h2></div></div><div id="stage-list"></div></article>
       <article id="dataset-panel" class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">DATASET</span><h2 class="card-title">Versioned public dataset</h2></div></div><div id="dataset-files"></div><pre id="dataset-manifest"></pre><p id="dataset-status" role="status"></p></article>
-      <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">NOTEBOOK</span><h2 class="card-title">Issue the event notebook</h2></div></div>
+      <article id="archive-panel" class="card col-12" hidden>
+        <div class="archive-header">
+          <h2>Archive Reconstruction</h2>
+          <time id="archive-clock" aria-label="Time remaining">15:00</time>
+        </div>
+        <p id="archive-status" role="status"></p>
+        <form id="archive-form" hidden>
+          <div class="archive-notes">
+            <h3>Recovery notes</h3>
+            <p>The affected Meridian Avenue crossing was logged as JTU-7. Records from JTU-9 came from a nearby route. The incident window opened at 03:14 on March 14 and lasted six hours.</p>
+            <p>The first synchronization stopped early. The second contained older records. The third completed just before the system went offline. The recovered folder also contains unrelated backups, duplicate copies, and partial exports.</p>
+          </div>
+          <fieldset id="archive-choices">
+            <legend>Choose the three incident fragments</legend>
+            <div id="archive-candidates" class="archive-fragments"></div>
+          </fieldset>
+          <div class="archive-actions">
+            <button id="archive-submit" class="btn btn--primary" type="submit" disabled>Submit archive</button>
+            <span id="archive-selection">0 of 3 selected</span>
+          </div>
+        </form>
+      </article>
+      <article id="notebook-panel" class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">NOTEBOOK</span><h2 class="card-title">Issue the event notebook</h2></div></div>
         <label>Notebook parameters (JSON)<textarea id="notebook-parameters" rows="4">{}</textarea></label>
         <label>Stage<select id="submission-stage"></select></label>
         <button id="issue-notebook" class="btn btn--primary" type="button">Generate notebook</button><pre id="notebook-result"></pre>
       </article>
-      <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">SUBMISSION</span><h2 class="card-title">Register artifact metadata</h2></div></div>
+      <article id="submission-panel" class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">SUBMISSION</span><h2 class="card-title">Register artifact metadata</h2></div></div>
         <p>Register files created by your external execution. This endpoint records metadata and checks the event contract; it does not transfer file contents.</p>
         <label>Artifact filename<input id="artifact-name" value="predictions.csv"></label>
         <label>Artifact bytes<input id="artifact-size" type="number" min="0" value="100"></label>
@@ -30,6 +53,6 @@
       </article>
     </section>
   </main>
-  <script src="/template-workspace.js"></script>
+  <script type="module" src="/template-workspace.js"></script>
 </body>
 </html>
