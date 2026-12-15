@@ -11,6 +11,7 @@ process.env.COMPETITION_DB_PATH = databaseFile;
 const { default: roomHandler } = await import("../api/room.js");
 const { database } = await import("../db/sqlite.js");
 const { advanceDueRounds, roundAction } = await import("../events/ragtron/round-one.js");
+const { roundTwoStarter } = await import("../events/ragtron/round-two.js");
 
 after(() => {
   database.close();
@@ -172,4 +173,20 @@ test("the server deadline closes a RAGtron round without a host action", t => {
   const result = roundAction({ action: "board", room: host.pin });
   assert.equal(result.status, "published");
   assert.deepEqual(result.leaderboard, []);
+});
+
+test("the Round 2 starter requires a team unlock after Round 1 and closes after 45 minutes", async t => {
+  const { host, team } = create(t);
+  await assert.rejects(roundTwoStarter(team), { status: 409 });
+  room({ action: "start", ...host });
+  await assert.rejects(roundTwoStarter(team), { status: 403 });
+  room({ action: "unlock", stage: "r2", ...host });
+  await assert.rejects(roundTwoStarter(team), { status: 409, message: /Rebuild the Memory results/ });
+  await assert.rejects(roundTwoStarter({ ...team, teamToken: "incorrect" }), { status: 403 });
+
+  assert.equal(roundAction({ action: "finish", room: host.pin, hostToken: host.hostToken }).status, "published");
+  const past = Date.now() - 45 * 60 * 1000 - 1;
+  database.prepare("UPDATE competition_round_releases SET published_at = ? WHERE room_pin = ? AND stage_id = 'r1'").run(past, host.pin);
+  database.prepare("UPDATE game_stage_unlocks SET unlocked_at = ? WHERE room_pin = ? AND stage = 'r2'").run(past, host.pin);
+  await assert.rejects(roundTwoStarter(team), { status: 409, message: /has ended/ });
 });

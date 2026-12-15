@@ -50,6 +50,23 @@ The projector link on the host dashboard shows progress live. The round closes a
 the deadline, or the host can close it early. After grading completes, the highest official
 recall@5 for each team is published out of 15 points. Scores stay hidden while the round is open.
 
+## RAGtron Round 2 practice
+
+Create a new RAGtron room to expose **Find the Sabotage** in the stage controls. After the
+Round 1 scores are published, the host unlocks Round 2. Each signed-in team can download its
+own repeatable starter variant during the 45-minute window:
+
+```text
+python arena.py pull r2
+python arena.py check r2
+```
+
+Repair the functions under `r2/pipeline/` and rerun the checker. It reports pass or fail for eight
+checks across index refresh, metadata filtering, input formatting, token limits, chunking, document
+mapping, vector similarity and archive eligibility. The eligibility exercise uses conflicting
+sample records with provenance metadata. These are public practice checks. Hidden grading of
+submitted patches, hint deductions, and Round 2 leaderboard scores are separate work.
+
 For local development, create `.env` from `.env.example` and set stable signing/evaluation secrets
 when testing those flows. The SQLite database is created at `data/competition.sqlite` by default;
 set `COMPETITION_DB_PATH` to use another path.

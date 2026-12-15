@@ -1,9 +1,6 @@
-import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { database, transaction } from "../../db/sqlite.js";
+import { runArenaPython } from "./python.js";
 import { advanceDueRounds, dataDirectory } from "./round-one.js";
-
-const root = fileURLToPath(new URL("../..", import.meta.url));
 
 function claim() {
   return transaction(() => {
@@ -17,26 +14,13 @@ function claim() {
   });
 }
 
-function grade(config) {
-  return new Promise((resolve, reject) => {
-    const python = process.env.RAGTRON_PYTHON || (process.platform === "win32" ? "python" : "python3");
-    const child = execFile(python, ["-m", "ragtron.grade", "--data", dataDirectory()], {
-      cwd: root, timeout: 45_000, maxBuffer: 32 * 1024, windowsHide: true
-    }, (error, output) => {
-      if (error) return reject(error);
-      try {
-        const result = JSON.parse(output);
-        if (result.total !== 150 || !Number.isInteger(result.hits) || result.hits < 0 || result.hits > result.total) {
-          return reject(new Error("Invalid Round 1 grader result"));
-        }
-        resolve(result);
-      } catch (error) {
-        reject(error);
-      }
-    });
-    child.stdin.on("error", () => {}); // A child that exits early also reports its failure through execFile.
-    child.stdin.end(config);
-  });
+async function grade(config) {
+  const output = await runArenaPython("ragtron.grade", config, ["--data", dataDirectory()]);
+  const result = JSON.parse(output.toString("utf8"));
+  if (result.total !== 150 || !Number.isInteger(result.hits) || result.hits < 0 || result.hits > result.total) {
+    throw new Error("Invalid Round 1 grader result");
+  }
+  return result;
 }
 
 export function startRagtronWorker() {
