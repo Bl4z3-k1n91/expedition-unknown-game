@@ -4,6 +4,8 @@ const message = document.querySelector("#host-message");
 const createButton = document.querySelector("#new-room");
 const startButton = document.querySelector("#start-room");
 const closeButton = document.querySelector("#close-room");
+const ragtronControls = document.querySelector("#ragtron-controls");
+const ragtronFinish = document.querySelector("#ragtron-finish");
 const storageKey = "competition-host-session";
 
 let hostSession = JSON.parse(sessionStorage.getItem(storageKey) || "null");
@@ -23,6 +25,33 @@ const api = async (path, body, method = "POST") => {
   if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
   return result;
 };
+
+async function refreshRagtron(pin, action = "board") {
+  const status = document.querySelector("#ragtron-status");
+  try {
+    const result = await api("/api/ragtron", { action, room: pin, hostToken: hostSession.hostToken });
+    if (currentRoom?.pin !== pin) return;
+    const labels = { waiting: "Waiting to start", open: "Accepting submissions", closing: "Grading accepted submissions", published: "Scores published" };
+    status.textContent = result.ready
+      ? `${labels[result.status]} · ${result.submissions} submissions from ${result.teams} teams`
+      : "Prepare the starter on the organizer machine with python -m ragtron.prepare.";
+    startButton.disabled = !result.ready || result.status !== "waiting";
+    closeButton.disabled = result.status === "open" || result.status === "closing";
+    ragtronFinish.disabled = result.status !== "open";
+  } catch (error) {
+    if (currentRoom?.pin === pin) {
+      status.textContent = error.message;
+      ragtronFinish.disabled = currentRoom.status !== "started";
+    }
+  }
+}
+
+ragtronFinish.addEventListener("click", async () => {
+  if (!currentRoom || !window.confirm("Close Round 1 submissions and publish scores once grading finishes?")) return;
+  ragtronFinish.disabled = true;
+  await refreshRagtron(currentRoom.pin, "finish");
+  await refreshRoom().catch(error => { message.textContent = error.message; });
+});
 
 function renderRoom(room) {
   currentRoom = room;
@@ -68,9 +97,16 @@ function renderRoom(room) {
     ? room.activity.slice(0, 100).map(item => `<div class="tag t-info">${esc(new Date(item.createdAt).toLocaleString())} · ${esc(item.player || "Host")} · ${esc(item.event)}</div>`).join("<br>")
     : "No activity recorded.";
 
-  startButton.disabled = room.status !== "lobby";
-  closeButton.disabled = false;
+  const isRagtron = room.eventId === "ragtron";
+  startButton.disabled = isRagtron || room.status !== "lobby";
+  closeButton.disabled = isRagtron;
   eventSelect.disabled = false;
+  ragtronControls.hidden = !isRagtron;
+  ragtronControls.style.display = isRagtron ? "" : "none";
+  if (isRagtron) {
+    document.querySelector("#ragtron-projector").href = `/ragtron.html?room=${encodeURIComponent(room.pin)}`;
+    void refreshRagtron(room.pin);
+  }
 }
 
 async function refreshRoom() {
@@ -136,6 +172,8 @@ closeButton.addEventListener("click", async () => {
     sessionStorage.removeItem(storageKey);
     hostSession = null;
     currentRoom = null;
+    ragtronControls.hidden = true;
+    ragtronControls.style.display = "none";
     roomPin.textContent = "Host dashboard";
     message.textContent = "Room closed.";
     document.querySelector("#players").textContent = "No active room.";

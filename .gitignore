@@ -6,6 +6,8 @@ data/*.sqlite*
 !.env.example
 data/**/test_truth.csv
 data/private/
+/.arena/
+/r1/
 tmp
 __pycache__/
 *.py[cod]
