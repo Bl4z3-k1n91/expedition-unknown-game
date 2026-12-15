@@ -11,8 +11,12 @@ const packageFiles = [
 ];
 
 export function normalizeOutputContract(template = { requiredFiles: [] }, stage = null) {
+  const transport = template.transport ?? "submission-zip";
+  if (!["submission-zip", "results-zip-and-notebook"].includes(transport)
+    || (stage?.transport !== undefined && stage.transport !== transport)) throw new TypeError("Invalid output transport.");
   const files = new Map();
-  for (const contract of [template, stage, { requiredFiles: packageFiles }]) {
+  const controls = transport === "results-zip-and-notebook" ? packageFiles.filter(file => file.role !== "manifest") : packageFiles;
+  for (const contract of [template, stage, { requiredFiles: controls }]) {
     if (contract == null) continue;
     if (!Array.isArray(contract.requiredFiles) || contract.requiredFiles.length > 64) throw new TypeError("Invalid output contract.");
     for (const file of contract.requiredFiles) {
@@ -35,7 +39,7 @@ export function normalizeOutputContract(template = { requiredFiles: [] }, stage 
         maxBytes: Math.min(old?.maxBytes ?? Infinity, file.maxBytes), ...(old?.schema || schema ? { schema: structuredClone(old?.schema ?? schema) } : {}) });
     }
   }
-  return { version: "1.0.0", requiredFiles: [...files.values()] };
+  return { version: "1.0.0", transport, requiredFiles: [...files.values()] };
 }
 
 // For the submission owner: validate supplied bytes, never participant-declared sizes/hashes.

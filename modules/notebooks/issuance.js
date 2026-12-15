@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { signManifest, verifyManifest } from "../../core/integrity/manifest.js";
-import { buildNotebook, canonicalJSON, sha256, verifyNotebookPolicy } from "./builder.js";
+import { buildNotebook, canonicalJSON, readNotebook, sha256, verifyNotebookPolicy } from "./builder.js";
 import { prepareNotebookInput } from "./registry.js";
 import { sqliteIssuanceStore } from "./issuance-store.js";
 
@@ -9,7 +9,8 @@ const owned = (record, context) => record && ["roomId", "teamId", "stageId", "ev
 const response = record => ({
   notebookId: record.notebookId, requestId: record.requestId, issuedAt: record.issuedAt,
   eventId: record.eventId, templateId: record.templateId, templateVersion: record.templateVersion,
-  notebook: record.notebook, manifest: record.manifest, filename: record.filename,
+  notebook: record.notebook, filename: record.filename,
+  ...(record.manifestDetails.outputContract.transport === "results-zip-and-notebook" ? {} : { manifest: record.manifest }),
   outputContract: record.manifestDetails.outputContract, editingPolicy: record.manifestDetails.editingPolicy
 });
 
@@ -58,7 +59,14 @@ export function createNotebookIssuanceService({ store = sqliteIssuanceStore, sig
     verifyNotebookPolicy(notebook, details, { requireExecuted });
     return details;
   }
-  return { issue, download, verifyHandoff };
+  function verifyStoredHandoff({ notebook, context, requireExecuted = true }) {
+    const parsed = readNotebook(notebook);
+    const notebookId = parsed.metadata.competition?.notebookId;
+    const record = typeof notebookId === "string" ? store.get(notebookId) : null;
+    if (!owned(record, context)) fail(403, "Notebook is not issued to this team and stage.");
+    return verifyHandoff({ notebook: parsed, manifest: record.manifest, context, requireExecuted });
+  }
+  return { issue, download, verifyHandoff, verifyStoredHandoff };
 }
 
 export const notebookIssuanceService = createNotebookIssuanceService();

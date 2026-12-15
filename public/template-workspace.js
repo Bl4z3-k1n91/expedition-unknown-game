@@ -135,9 +135,11 @@ document.querySelector("#issue-notebook").addEventListener("click", async () => 
     link.download = `${eventDefinition.id}-notebook.ipynb`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notebookManifest = result.manifest;
-    document.querySelector("#download-manifest").disabled = false;
-    output.textContent = "Notebook downloaded. Download manifest.json and keep it with this notebook for submission.";
+    notebookManifest = result.manifest || null;
+    document.querySelector("#download-manifest").disabled = !notebookManifest;
+    output.textContent = result.outputContract?.transport === "results-zip-and-notebook"
+      ? "Notebook downloaded. Run all cells in Kaggle, then download results.zip and the executed notebook. Submit both files; your manifest is stored on the server."
+      : "Notebook downloaded. Download manifest.json and keep it with this notebook for submission.";
   } catch (error) {
     output.textContent = error.message;
   }

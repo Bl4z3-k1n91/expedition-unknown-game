@@ -34,7 +34,9 @@ function setup(t) {
 test("issuance persists, retries exactly, re-downloads across process restarts and enforces ownership", t => {
   const { request, other } = setup(t);
   const first = post(notebooks, request);
-  const manifest = verifyManifest(first.manifest);
+  const manifest = verifyManifest(sqliteIssuanceStore.get(first.notebookId).manifest);
+  assert.equal(first.manifest, undefined);
+  assert.equal(first.outputContract.transport, "results-zip-and-notebook");
   assert.match(first.notebookId, /^[a-f0-9-]{36}$/);
   assert.equal(manifest.templateId, "tabular-classification");
   assert.equal(manifest.cells.length, 7);
@@ -48,7 +50,7 @@ test("issuance persists, retries exactly, re-downloads across process restarts a
   post(notebooks, { ...request, action: "download", notebookId: first.notebookId, teamId: "beta", teamToken: other.teamToken }, 404);
   post(notebooks, { ...request, teamToken: "invalid" }, 403);
   post(notebooks, { ...request, notebookId: "chosen-by-client" }, 400);
-  const context = { eventId: request.eventId, eventVersion: "1.1.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
+  const context = { eventId: request.eventId, eventVersion: "1.2.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
   const restarted = spawnSync(process.execPath, ["--input-type=module", "-e", `
     import { notebookIssuanceService } from './modules/notebooks/issuance.js';
     const result = notebookIssuanceService.download(process.argv[1], JSON.parse(process.argv[2]));
@@ -61,7 +63,8 @@ test("issuance persists, retries exactly, re-downloads across process restarts a
 test("manifest handoff detects protected edits and replay while ignoring execution metadata", t => {
   const { request } = setup(t);
   const issued = post(notebooks, request);
-  const manifest = verifyManifest(issued.manifest);
+  const token = sqliteIssuanceStore.get(issued.notebookId).manifest;
+  const manifest = verifyManifest(token);
   const notebook = JSON.parse(issued.notebook);
   notebook.cells.find(cell => cell.id === "participant-notes").source = ["My experiment observations"];
   notebook.metadata.language_info = { name: "python", version: "3.12" };
@@ -72,7 +75,7 @@ test("manifest handoff detects protected edits and replay while ignoring executi
   }
   assert.doesNotThrow(() => verifyNotebookPolicy(notebook, manifest, { requireExecuted: true }));
   const context = Object.fromEntries(["eventId", "eventVersion", "roomId", "teamId", "stageId"].map(key => [key, manifest[key]]));
-  assert.equal(notebookIssuanceService.verifyHandoff({ notebook, manifest: issued.manifest, context }).notebookId, issued.notebookId);
+  assert.equal(notebookIssuanceService.verifyStoredHandoff({ notebook, context }).notebookId, issued.notebookId);
   for (const mutate of [
     nb => { nb.cells.find(cell => cell.id === "configuration").source += "\nCONFIG['trees'] = 999"; },
     nb => nb.cells.pop(), nb => nb.cells.reverse(),
@@ -82,11 +85,11 @@ test("manifest handoff detects protected edits and replay while ignoring executi
   ]) {
     const changed = structuredClone(notebook);
     mutate(changed);
-    assert.throws(() => notebookIssuanceService.verifyHandoff({ notebook: changed, manifest: issued.manifest, context }));
+    assert.throws(() => notebookIssuanceService.verifyStoredHandoff({ notebook: changed, context }));
   }
-  assert.throws(() => notebookIssuanceService.verifyHandoff({ notebook, manifest: issued.manifest, context: { ...context, teamId: "beta" } }), /not issued/);
+  assert.throws(() => notebookIssuanceService.verifyStoredHandoff({ notebook, context: { ...context, teamId: "beta" } }), /not issued/);
   assert.throws(() => notebookIssuanceService.verifyHandoff({ notebook, manifest: signManifest({ ...manifest, configuration: { trees: 999 } }), context }), /not issued/);
-  const [payload, signature] = issued.manifest.split(".");
+  const [payload, signature] = token.split(".");
   assert.throws(() => verifyManifest(`${payload}.${signature[0] === "a" ? "b" : "a"}${signature.slice(1)}`), /INVALID_MANIFEST/);
   assert.throws(() => verifyNotebookPolicy(issued.notebook, manifest, { requireExecuted: true }), /Executed notebook/);
 });
@@ -128,7 +131,7 @@ test("signing failures leave no issuance or audit row", t => {
   const template = getNotebookTemplate("generic-notebook-v1", "1.1.0");
   const datasetReferences = resolveNotebookDatasets({ datasetId: "synthetic-ml", datasetVersion: "1.0.0", inputs: template.datasetInputs,
     bindings: { training: "train.csv", test: "test.csv" } });
-  const context = { eventId: request.eventId, eventVersion: "1.1.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
+  const context = { eventId: request.eventId, eventVersion: "1.2.0", roomId: request.roomId, teamId: request.teamId, stageId: request.stageId };
   const service = createNotebookIssuanceService({ store: sqliteIssuanceStore, sign() { throw new Error("signer unavailable"); } });
   assert.throws(() => service.issue({ template, context, requestId: request.requestId, input: { datasetReferences } }), /signer unavailable/);
   assert.equal(database.prepare("SELECT count(*) AS count FROM competition_notebook_issuances WHERE room_pin = ?").get(request.roomId).count, 0);

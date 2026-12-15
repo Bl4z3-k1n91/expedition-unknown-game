@@ -218,7 +218,7 @@ remain replaceable integrity-service responsibilities.
 
 ## Classification demo and manual test
 
-The `notebook-demo` event uses `tabular-classification@1.1.0` and the tiny existing
+The `notebook-demo` event uses `tabular-classification@1.2.0` and the tiny existing
 public synthetic dataset. It offers Decision Tree or Random Forest, seed, folds, tree
 count and numeric-feature selection. Median imputation is fitted inside each CV fold.
 One approved candidate is cross-validated, then refitted on all training rows; the
@@ -229,6 +229,44 @@ names are configured differently. Features must exclude the distinct ID and targ
 The demo emits `predictions.csv`, `training_metrics.json`, `search_results.csv` and a
 checksum inventory. Only the notes cell is editable. The first two generic releases
 remain available with their original placeholder behavior.
+
+### Current Kaggle workflow: release 1.2.0
+
+The final `package-results` cell creates `/kaggle/working/results.zip` (or `results.zip`
+in the current directory outside Kaggle). The ZIP contains only predictions, metrics,
+search results and checksums. It requires no saved notebook or manifest file. The
+participant downloads this ZIP and the executed notebook and submits the two files.
+The notebook keeps its issuance ID in competition metadata; no upload-back-to-Kaggle
+step or local packaging helper is required.
+
+The output contract declares `transport: "results-zip-and-notebook"`. It still requires
+the executed notebook, but no uploaded manifest. `verifyStoredHandoff` treats the ID as
+a lookup key, checks ownership against authenticated event/room/team/stage context,
+authenticates the server-stored signed manifest and checks executed cells/source policy.
+`verifyResultsSubmission({ notebook, resultsZip, context })` then reads the ZIP in memory
+and validates actual artifact bytes against that stored contract. No participant manifest
+is used. The issuance response omits the manifest token for this transport; the website
+does not offer a manifest download for it. Legacy transports keep their previous behavior.
+
+The bounded ZIP reader accepts stored/deflated entries and rejects unexpected/duplicate
+or unsafe filenames, encryption, unsupported compression/flags, links/directories,
+multi-disk archives, inconsistent headers, overlapping records, bad CRCs and oversized
+declared/actual decompression. It never extracts paths. The archive is limited to 50 MiB,
+64 entries and 64 MiB total inflated bytes, in addition to each contract's file limits.
+ZIP64 sentinel sizes and extra directory records are not supported.
+
+The local sample verifier reads `sample-context.json` as test harness context only.
+Production intake must derive context from its authenticated session and pinned room,
+never from uploaded notebook or ZIP metadata. Actual HTTP byte-upload/persistence remains
+the submission owner's integration; `/api/submissions` is still metadata-only. Its adapter
+can call `verifyResultsSubmission` after receiving the two uploaded byte streams.
+
+The Miniconda/Jupyter integration test hides the input notebook file while its cells run
+and supplies no manifest file, proving that results.zip is created independently. It then
+verifies an upload directory containing only results.zip and the executed notebook (plus
+test harness context), and rejects unsafe ZIPs, invalid checksums and cross-team access.
+
+### Earlier complete-package workflow: release 1.1.0
 
 Release `1.1.0` adds a final protected packaging cell and a standalone generated
 `package_submission.py`. It preserves the `1.0.0` template for already-pinned rooms.

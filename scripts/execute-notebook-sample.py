@@ -12,11 +12,13 @@ from jupyter_client import KernelManager
 from jupyter_client.kernelspec import KernelSpecManager
 
 
-def execute_sample(directory):
+def execute_sample(directory, hide_input=False):
     directory = Path(directory).resolve()
     notebook_path = directory / "submission.ipynb"
     notebook = nbformat.read(notebook_path, as_version=4)
     nbformat.validate(notebook)
+    if hide_input:
+        notebook_path.unlink()  # Test that results.zip needs no notebook file in the runtime.
     with tempfile.TemporaryDirectory() as temporary:
         kernel_root = Path(temporary)
         spec = kernel_root / "notebook-generator-test"
@@ -47,7 +49,7 @@ def execute_sample(directory):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python scripts/execute-notebook-sample.py <sample-directory>")
-    notebook = execute_sample(sys.argv[1])
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--hide-input"):
+        raise SystemExit("Usage: python scripts/execute-notebook-sample.py <sample-directory> [--hide-input]")
+    notebook = execute_sample(sys.argv[1], hide_input="--hide-input" in sys.argv)
     print(json.dumps({"status": "executed", "cells": len(notebook.cells)}))
