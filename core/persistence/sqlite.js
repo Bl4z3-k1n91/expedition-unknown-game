@@ -9,8 +9,8 @@ fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
 export const database = new DatabaseSync(databasePath);
 database.exec(`
-  PRAGMA journal_mode = WAL;
   PRAGMA busy_timeout = 5000;
+  PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
   CREATE TABLE IF NOT EXISTS game_rooms (
     pin TEXT PRIMARY KEY CHECK (length(pin) = 6),
@@ -111,6 +111,13 @@ database.exec(`
     created_at INTEGER NOT NULL,
     PRIMARY KEY (room_pin, player_name, event_id, stage_id, reservation_id),
     FOREIGN KEY (room_pin, player_name) REFERENCES game_players(room_pin, name) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS competition_round_releases (
+    room_pin TEXT NOT NULL REFERENCES game_rooms(pin) ON DELETE CASCADE,
+    stage_id TEXT NOT NULL,
+    closed_at INTEGER NOT NULL,
+    published_at INTEGER,
+    PRIMARY KEY (room_pin, stage_id)
   );
   CREATE INDEX IF NOT EXISTS competition_submissions_room_stage_idx ON competition_submissions(room_pin, event_id, stage_id, submitted_at);
 `);

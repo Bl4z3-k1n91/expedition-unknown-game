@@ -34,7 +34,9 @@ const routes = {
   dataset: (await import("./api/dataset.js")).default,
   health: (await import("./api/health.js")).default,
   scores: (await import("./api/scores.js")).default,
+  ragtron: (await import("./api/ragtron.js")).default,
 };
+const { startRagtronWorker } = await import("./events/ragtron/worker.js");
 
 const mimeTypes = {
   ".html": "text/html",
@@ -77,10 +79,20 @@ const server = http.createServer(async (req, res) => {
 
     // Parse request body for POST/PUT requests
     let bodyData = "";
+    let receivedBytes = 0;
+    let oversized = false;
     req.on("data", (chunk) => {
+      if (oversized) return;
+      receivedBytes += chunk.length;
+      if (routeName === "ragtron" && receivedBytes > 16 * 1024) {
+        oversized = true;
+        res.status(413).json({ error: "Round 1 requests must be under 16 KiB." });
+        return;
+      }
       bodyData += chunk;
     });
     req.on("end", async () => {
+      if (oversized) return;
       try {
         if (bodyData) {
           try {
@@ -134,6 +146,7 @@ server.on("error", (err) => {
 });
 
 server.listen(PORT, () => {
+  startRagtronWorker();
   console.log(`\nCompetition template ready on http://localhost:${PORT}`);
   console.log(`Host dashboard: http://localhost:${PORT}/host.html`);
   console.log(`Participant join: http://localhost:${PORT}/`);

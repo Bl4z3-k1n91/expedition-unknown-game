@@ -20,6 +20,13 @@
     <section class="grid">
       <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">PARTICIPANTS</span><h2 class="card-title">Teams · <span id="player-count">0</span></h2></div></div><div id="players">No room created.</div></article>
       <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">STAGE CONTROL</span><h2 class="card-title">Configured stages and unlocks</h2></div></div><div id="stage-controls">No room created.</div></article>
+      <article id="ragtron-controls" class="card col-12" hidden style="display:none">
+        <h2>Rebuild the Memory</h2>
+        <p id="ragtron-status" role="status"></p>
+        <a class="btn btn--ghost" href="/arena.py" download>Download ARENA CLI</a>
+        <a class="btn btn--ghost" id="ragtron-projector" target="_blank" rel="noopener">Open projector leaderboard</a>
+        <button class="btn btn--primary" id="ragtron-finish" type="button" disabled>Close Round 1 and publish scores</button>
+      </article>
       <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">SCORES</span><h2 class="card-title">Event leaderboard</h2></div></div><div id="leaderboard">No scores recorded.</div></article>
       <article class="card col-12"><div class="card-head"><div class="card-title-wrap"><span class="eyebrow">AUDIT</span><h2 class="card-title">Room activity</h2></div></div><div id="activity-log">No activity recorded.</div></article>
     </section>
