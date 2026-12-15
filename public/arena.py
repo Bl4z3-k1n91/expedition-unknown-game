@@ -133,14 +133,19 @@ def submit():
 
 def status():
     session = connection()
-    result = arena_request(session, "receipt", submissionId=session.get("latest"))
+    fields = {"submissionId": session["latest"]} if session.get("latest") else {}
+    result = arena_request(session, "receipt", **fields)
     if not result["submission"]:
-        print("No official submission recorded in this session.")
+        print("No official submission recorded for this team in Round 1.")
         return
     receipt = result["submission"]
     print(f"Submission {receipt['id']}: {receipt['status']}. Round {result['roundStatus']}.")
     if result.get("score") is not None:
         print(f"Official score: {result['score']['points']:.2f}/15 ({result['score']['hits']}/{result['score']['total']} retrieved).")
+    elif result["roundStatus"] != "published":
+        print("Official results pending.")
+    else:
+        print("No official score was published for this team.")
 
 
 def main():

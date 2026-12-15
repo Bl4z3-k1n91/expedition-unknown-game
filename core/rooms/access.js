@@ -2,6 +2,8 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getEvent } from "../../events/index.js";
 import { database } from "../../db/sqlite.js";
 
+export const roomLifetimeMs = 4 * 60 * 60 * 1000;
+
 export function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
@@ -27,11 +29,22 @@ function verify(token, hash) {
 export function requireRoom(pin) {
   if (typeof pin !== "string" || !/^\d{6}$/.test(pin)) fail(400, "Six-digit room PIN required");
   const room = database.prepare(`
-    SELECT pin, status, mission_seed, host_token, expires_at, event_id, dataset_version, event_definition
-    FROM game_rooms WHERE pin = ? AND expires_at > ?
-  `).get(pin, Date.now());
-  if (!room) fail(404, "Room not found");
+    SELECT room.pin, room.status, room.mission_seed, room.host_token, room.expires_at, room.event_id,
+           room.dataset_version, room.event_definition, room.started_at, room.closed_at, release.published_at
+    FROM game_rooms AS room
+    LEFT JOIN competition_round_releases AS release
+      ON room.event_id = 'ragtron' AND release.room_pin = room.pin AND release.stage_id = 'r1'
+    WHERE room.pin = ?
+  `).get(pin);
+  if (!room || room.closed_at != null) fail(404, "Room not found");
+  const expiresAt = roomExpiry(room);
+  if (expiresAt != null && expiresAt <= Date.now()) fail(404, "Room not found");
   return room;
+}
+
+export function roomExpiry(room) {
+  if (room.event_id !== "ragtron" || room.status !== "started") return room.expires_at;
+  return room.published_at == null ? null : room.published_at + roomLifetimeMs;
 }
 
 // Older databases have no per-room snapshot. Only those rooms need the registry fallback.

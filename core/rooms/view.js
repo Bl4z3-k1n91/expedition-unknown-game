@@ -1,5 +1,5 @@
 import { database } from "../../db/sqlite.js";
-import { roomEvent } from "./access.js";
+import { roomEvent, roomExpiry } from "./access.js";
 
 export function roomView(room, { host = false, player = null } = {}) {
   const event = roomEvent(room);
@@ -7,7 +7,7 @@ export function roomView(room, { host = false, player = null } = {}) {
   const view = {
     pin: room.pin,
     status: room.status,
-    expiresAt: room.expires_at,
+    expiresAt: roomExpiry(room),
     eventId: event.id,
     datasetVersion,
     event: {

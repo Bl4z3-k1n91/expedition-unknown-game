@@ -4,10 +4,8 @@ import { getEvent, listEvents } from "../../events/index.js";
 import "../../modules/datasets/index.js";
 import { getDataset } from "../../modules/datasets/dataset-registry.js";
 import { initialUnlockedStages } from "../stages/engine.js";
-import { digest, fail, issueToken, requireHost, requireMember, requireRoom, requireTeam, roomEvent, teamName } from "./access.js";
+import { digest, fail, issueToken, requireHost, requireMember, requireRoom, requireTeam, roomEvent, roomLifetimeMs, teamName } from "./access.js";
 import { roomView } from "./view.js";
-
-const lifetimeMs = 4 * 60 * 60 * 1000;
 
 function allocatePin() {
   const exists = database.prepare("SELECT 1 FROM game_rooms WHERE pin = ?");
@@ -28,7 +26,7 @@ function createRoom(eventId) {
   database.prepare(`
     INSERT INTO game_rooms (pin, host_token, mission_seed, event_id, dataset_version, event_definition, expires_at, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(pin, "sha256:" + digest(hostToken), randomUUID(), eventId, dataset?.version || null, JSON.stringify(event), now + lifetimeMs, now);
+  `).run(pin, "sha256:" + digest(hostToken), randomUUID(), eventId, dataset?.version || null, JSON.stringify(event), now + roomLifetimeMs, now);
 
   for (const stage of initialUnlockedStages(eventId)) {
     database.prepare(`
