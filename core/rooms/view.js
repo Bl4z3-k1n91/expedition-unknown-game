@@ -1,12 +1,15 @@
 import { database } from "../../db/sqlite.js";
-import { roomEvent } from "./access.js";
+import { legacyRoomEvent } from "../../events/index.js";
+import { isArchivedRoom, roomEvent } from "./access.js";
 
 export function roomView(room, { host = false, player = null } = {}) {
-  const event = roomEvent(room);
+  const archived = isArchivedRoom(room);
+  const event = archived ? legacyRoomEvent : roomEvent(room);
   const datasetVersion = room.dataset_version || event.datasetVersion || null;
   const view = {
     pin: room.pin,
     status: room.status,
+    archived,
     expiresAt: room.expires_at,
     eventId: event.id,
     datasetVersion,

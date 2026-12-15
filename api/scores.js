@@ -28,7 +28,7 @@ export default function handler(req, res) {
   const bearer = req.headers?.authorization?.match(/^Bearer (\S+)$/i)?.[1];
   let roomRow;
   try {
-    roomRow = requireRoom(room);
+    roomRow = requireRoom(room, { includeArchive: req.method === "GET" && Boolean(bearer) });
     requireHost(roomRow, req.method === "GET" ? bearer : body.hostToken ?? bearer);
     if (req.method === "POST") requireMember(roomRow, body.player);
   } catch (error) {

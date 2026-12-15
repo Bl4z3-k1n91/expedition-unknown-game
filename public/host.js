@@ -6,7 +6,7 @@ const startButton = document.querySelector("#start-room");
 const closeButton = document.querySelector("#close-room");
 const storageKey = "competition-host-session";
 
-let hostSession = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+let hostSession = JSON.parse(sessionStorage.getItem(storageKey) ?? sessionStorage.getItem("clearway-host-room") ?? "null");
 let currentRoom;
 let refreshTimer;
 
@@ -27,7 +27,7 @@ const api = async (path, body, method = "POST") => {
 function renderRoom(room) {
   currentRoom = room;
   roomPin.textContent = `Room ${room.pin}`;
-  message.textContent = `${room.event.name} · ${room.status} · ${room.event.version}`;
+  message.textContent = room.archived ? `${room.event.name} · Archived results` : `${room.event.name} · ${room.status} · ${room.event.version}`;
   document.querySelector("#player-count").textContent = room.players.length;
   document.querySelector("#players").innerHTML = room.players.length
     ? room.players.map(player => `<div class="tag t-info">${esc(player.name)}</div>`).join(" ")
@@ -35,7 +35,7 @@ function renderRoom(room) {
 
   const unlocked = new Set(room.stageUnlocks.global);
   document.querySelector("#stage-controls").innerHTML = room.event.stages.map(stage =>
-    `<div class="tag ${unlocked.has(stage.id) ? "t-success" : "t-info"}">${esc(stage.name)} · ${esc(stage.id)} · ${unlocked.has(stage.id) ? "unlocked" : "locked"}${unlocked.has(stage.id) ? "" : ` <button type="button" data-unlock-stage="${esc(stage.id)}">Unlock</button>`}</div>`
+    `<div class="tag ${unlocked.has(stage.id) ? "t-success" : "t-info"}">${esc(stage.name)} · ${esc(stage.id)} · ${unlocked.has(stage.id) ? "unlocked" : "locked"}${room.archived || unlocked.has(stage.id) ? "" : ` <button type="button" data-unlock-stage="${esc(stage.id)}">Unlock</button>`}</div>`
   ).join(" ");
   document.querySelectorAll("[data-unlock-stage]").forEach(button => {
     button.addEventListener("click", async () => {
@@ -58,18 +58,23 @@ function renderRoom(room) {
   const scores = room.scores || [];
   const stages = room.event.stages;
   document.querySelector("#leaderboard").innerHTML = room.players.length
-    ? `<div class="table-scroll"><table class="data-table"><thead><tr><th>Team</th>${stages.map(stage => `<th>${esc(stage.name)}</th>`).join("")}<th>Total</th></tr></thead><tbody>${room.players.map(player => {
-      const byStage = new Map(scores.filter(score => score.player === player.name).map(score => [score.stage, Number(score.points ?? score.score) || 0]));
-      const values = stages.map(stage => byStage.get(stage.id) || 0);
-      return `<tr><td>${esc(player.name)}</td>${values.map(value => `<td>${value.toFixed(2)}</td>`).join("")}<td>${values.reduce((sum, value) => sum + value, 0).toFixed(2)}</td></tr>`;
+    ? `<div class="table-scroll"><table class="data-table"><thead><tr><th>Team</th>${stages.map(stage => `<th>${esc(stage.name)}</th>`).join("")}${room.archived ? "" : "<th>Total</th>"}</tr></thead><tbody>${room.players.map(player => {
+      const byStage = new Map(scores.filter(score => score.player === player.name).map(score => {
+        const value = room.archived ? score.score ?? score.points : score.points ?? score.score;
+        return [score.stage, Number(value) || 0];
+      }));
+      const values = stages.map(stage => byStage.get(stage.id));
+      const cells = values.map(value => `<td>${room.archived && value === undefined ? "—" : (value ?? 0).toFixed(2)}</td>`);
+      if (!room.archived) cells.push(`<td>${values.reduce((sum, value) => sum + (value ?? 0), 0).toFixed(2)}</td>`);
+      return `<tr><td>${esc(player.name)}</td>${cells.join("")}</tr>`;
     }).join("")}</tbody></table></div>`
     : "Scores will appear when teams join and submit.";
   document.querySelector("#activity-log").innerHTML = room.activity.length
     ? room.activity.slice(0, 100).map(item => `<div class="tag t-info">${esc(new Date(item.createdAt).toLocaleString())} · ${esc(item.player || "Host")} · ${esc(item.event)}</div>`).join("<br>")
     : "No activity recorded.";
 
-  startButton.disabled = room.status !== "lobby";
-  closeButton.disabled = false;
+  startButton.disabled = room.archived || room.status !== "lobby";
+  closeButton.disabled = room.archived;
   eventSelect.disabled = false;
 }
 
@@ -95,7 +100,7 @@ async function loadEvents() {
 createButton.addEventListener("click", async () => {
   createButton.disabled = true;
   try {
-    if (hostSession && !window.confirm("Create another room? The current room will remain open.")) return;
+    if (hostSession && !currentRoom?.archived && !window.confirm("Create another room? The current room will remain open.")) return;
     const result = await api("/api/room", { action: "create", eventId: eventSelect.value });
     hostSession = { pin: result.room.pin, hostToken: result.hostToken };
     sessionStorage.setItem(storageKey, JSON.stringify(hostSession));
@@ -154,6 +159,6 @@ closeButton.addEventListener("click", async () => {
 loadEvents()
   .then(() => hostSession ? refreshRoom() : null)
   .then(() => {
-    if (hostSession) refreshTimer = setInterval(() => refreshRoom().catch(error => { message.textContent = error.message; }), 5000);
+    if (hostSession && !currentRoom?.archived) refreshTimer = setInterval(() => refreshRoom().catch(error => { message.textContent = error.message; }), 5000);
   })
   .catch(error => { message.textContent = error.message; });

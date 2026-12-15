@@ -131,7 +131,7 @@ logs, progress objects, notebook parameters and artifact metadata.
 | `unlock` | `pin`, `hostToken`, `stage` | Global access unless an existing `player` is specified |
 
 Creation snapshots the registered event in `game_rooms.event_definition` alongside
-the dataset version and initial unlocks. Existing rows without a snapshot use the
+the dataset version and initial unlocks. Earlier template rooms with an event ID use the
 registry until they expire. New rooms use their snapshot for reads, unlocks, resource
 limits, notebook issuance, submission contracts and score stage validation. A team may use a stage
 after start if either a global or personal unlock exists. Send `teamToken` alongside
@@ -147,9 +147,24 @@ requires a new team name. Existing host UUIDs still work. Teams created before t
 migration have no session and cannot reclaim progress by name. Roll out between events.
 
 The room's `expiresAt` is Unix time in milliseconds, four hours after creation.
-Closing or expiring a room ends both roles and preserves history. Malformed identifiers
+Closing or expiring a template room ends both roles and preserves history. Malformed identifiers
 return 400, missing tokens 401, invalid credentials or locked stages 403, unknown or
 expired rooms 404 and inactive games 409.
+
+### Upgrading a Clearway database
+
+Stop the Clearway server after the event and back up its SQLite database. Point
+`COMPETITION_DB_PATH` at a copy and start the template. The upgrade retains historical
+rosters, progress, unlocks, scores and activity. Room-column changes and the score-table
+upgrade run in a SQLite transaction. To roll back, point the original server at the
+backup taken before the upgrade.
+
+Rooms created before the event registry are archived. `POST /api/room` with `action: "get"`,
+the old PIN and the original host token returns `room.archived: true` and the stored
+history, including expired rooms. `GET /api/scores?room=<pin>` with the original host
+token as a Bearer credential returns the archived scores. These views are read-only.
+The host dashboard can restore the old session when opened in the original browser
+tab on the same origin. Hosts can create a fresh event room from the dashboard.
 
 ## Local and serverless operation
 

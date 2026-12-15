@@ -101,8 +101,12 @@ function teamAction(room, { action, player, teamToken, progress }) {
 
 export function roomAction(body) {
   if (body.action === "get") {
+    if (body.hostToken !== undefined) {
+      const room = requireRoom(body.pin, { includeArchive: true });
+      requireHost(room, body.hostToken);
+      return { room: roomView(room, { host: true }) };
+    }
     const room = requireRoom(body.pin);
-    if (body.hostToken !== undefined) return hostAction(room, body);
     if (body.player !== undefined || body.teamToken !== undefined) return teamAction(room, body);
     return { room: roomView(room) };
   }

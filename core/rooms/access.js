@@ -24,13 +24,19 @@ function verify(token, hash) {
   }
 }
 
-export function requireRoom(pin) {
+export function isArchivedRoom(room) {
+  return room.event_id === "" && room.event_definition === null;
+}
+
+export function requireRoom(pin, { includeArchive = false } = {}) {
   if (typeof pin !== "string" || !/^\d{6}$/.test(pin)) fail(400, "Six-digit room PIN required");
   const room = database.prepare(`
     SELECT pin, status, mission_seed, host_token, expires_at, event_id, dataset_version, event_definition
-    FROM game_rooms WHERE pin = ? AND expires_at > ?
-  `).get(pin, Date.now());
-  if (!room) fail(404, "Room not found");
+    FROM game_rooms WHERE pin = ?
+  `).get(pin);
+  if (!room || (isArchivedRoom(room) ? !includeArchive : room.expires_at <= Date.now())) {
+    fail(404, "Room not found");
+  }
   return room;
 }
 

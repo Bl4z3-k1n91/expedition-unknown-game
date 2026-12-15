@@ -9,8 +9,8 @@ fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
 export const database = new DatabaseSync(databasePath);
 database.exec(`
-  PRAGMA journal_mode = WAL;
   PRAGMA busy_timeout = 5000;
+  PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
   CREATE TABLE IF NOT EXISTS game_rooms (
     pin TEXT PRIMARY KEY CHECK (length(pin) = 6),
@@ -115,27 +115,22 @@ database.exec(`
   CREATE INDEX IF NOT EXISTS competition_submissions_room_stage_idx ON competition_submissions(room_pin, event_id, stage_id, submitted_at);
 `);
 
-const roomColumns = database.prepare("PRAGMA table_info(game_rooms)").all().map(column => column.name);
-if (!roomColumns.includes("event_id")) {
-  try { database.exec("ALTER TABLE game_rooms ADD COLUMN event_id TEXT NOT NULL DEFAULT ''"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
-}
-if (!roomColumns.includes("started_at")) {
-  try { database.exec("ALTER TABLE game_rooms ADD COLUMN started_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
-}
-if (!roomColumns.includes("closed_at")) {
-  try { database.exec("ALTER TABLE game_rooms ADD COLUMN closed_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
-}
-if (!roomColumns.includes("event_definition")) {
-  try { database.exec("ALTER TABLE game_rooms ADD COLUMN event_definition TEXT"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
-}
-if (!roomColumns.includes("dataset_version")) {
-  try { database.exec("ALTER TABLE game_rooms ADD COLUMN dataset_version TEXT"); } catch (error) { if (!String(error.message).includes("duplicate column name")) throw error; }
-}
+transaction(() => {
+  const roomColumns = new Set(database.prepare("PRAGMA table_info(game_rooms)").all().map(column => column.name));
+  const addedColumns = {
+    event_id: "TEXT NOT NULL DEFAULT ''",
+    started_at: "INTEGER",
+    closed_at: "INTEGER",
+    event_definition: "TEXT",
+    dataset_version: "TEXT"
+  };
+  for (const [column, definition] of Object.entries(addedColumns)) {
+    if (!roomColumns.has(column)) database.exec(`ALTER TABLE game_rooms ADD COLUMN ${column} ${definition}`);
+  }
 
-const scoreDefinition = database.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'game_scores'").get()?.sql || "";
-if (/CHECK\s*\(stage/i.test(scoreDefinition)) {
+  const scoreDefinition = database.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'game_scores'").get().sql;
+  if (!/CHECK\s*\(stage/i.test(scoreDefinition)) return;
   database.exec(`
-    PRAGMA foreign_keys = OFF;
     CREATE TABLE game_scores_template (
       room_pin TEXT NOT NULL,
       player_name TEXT NOT NULL,
@@ -151,15 +146,15 @@ if (/CHECK\s*\(stage/i.test(scoreDefinition)) {
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       PRIMARY KEY (room_pin, player_name, stage),
-      FOREIGN KEY (room_pin) REFERENCES game_rooms(pin) ON DELETE CASCADE
+      FOREIGN KEY (room_pin) REFERENCES game_rooms(pin) ON DELETE CASCADE,
+      FOREIGN KEY (room_pin, player_name) REFERENCES game_players(room_pin, name) ON DELETE CASCADE
     );
     INSERT INTO game_scores_template SELECT * FROM game_scores;
     DROP TABLE game_scores;
     ALTER TABLE game_scores_template RENAME TO game_scores;
     CREATE INDEX IF NOT EXISTS game_scores_room_stage_idx ON game_scores(room_pin, stage, updated_at);
-    PRAGMA foreign_keys = ON;
   `);
-}
+});
 
 export function transaction(callback) {
   database.exec("BEGIN IMMEDIATE");
