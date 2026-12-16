@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+
+WORKDIR /opt/ragtron-r2
+COPY ragtron/r2 /opt/ragtron-r2/ragtron/r2
+COPY data/private/ragtron/r2/hidden_tests /opt/ragtron-r2/hidden_tests
+
+ENV PYTHONPATH=/opt/ragtron-r2
+ENTRYPOINT ["python", "-m", "ragtron.r2.grader_runner"]
