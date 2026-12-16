@@ -14,6 +14,13 @@ ARENA_GLOBALS = ARENA["status"].__globals__
 
 
 class ArenaReceiptTests(unittest.TestCase):
+    def test_doctor_can_check_the_arena_server(self):
+        args = argparse.Namespace(server="http://arena.local:3000")
+        with patch.dict(ARENA_GLOBALS, {"request": lambda server, route, body: {"ok": True}}), redirect_stdout(StringIO()) as output:
+            ARENA["doctor"](args)
+        self.assertIn("ARENA client ready", output.getvalue())
+        self.assertIn("Connected to http://arena.local:3000", output.getvalue())
+
     def status_after_resume(self, receipt):
         session = {"server": "http://localhost:3000", "room": "123456", "player": "memory-team", "teamToken": "team-token"}
         args = argparse.Namespace(server=session["server"], room=session["room"], team=session["player"], resume=True)
