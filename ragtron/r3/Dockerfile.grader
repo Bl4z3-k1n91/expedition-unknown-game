@@ -1,0 +1,5 @@
+FROM python:3.12-slim
+WORKDIR /opt/ragtron-r3
+COPY ragtron/r3 /opt/ragtron-r3/ragtron/r3
+ENV PYTHONPATH=/opt/ragtron-r3
+ENTRYPOINT ["python", "-m", "ragtron.r3.container_runner"]
