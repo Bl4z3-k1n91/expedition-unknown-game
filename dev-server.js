@@ -35,8 +35,10 @@ const routes = {
   health: (await import("./api/health.js")).default,
   scores: (await import("./api/scores.js")).default,
   ragtron: (await import("./api/ragtron.js")).default,
+  "ragtron-r2": (await import("./api/ragtron-r2.js")).default,
 };
 const { startRagtronWorker } = await import("./events/ragtron/worker.js");
+const { startR2Worker } = await import("./events/ragtron/r2/grader.js");
 
 const mimeTypes = {
   ".html": "text/html",
@@ -84,17 +86,18 @@ const server = http.createServer(async (req, res) => {
     req.on("data", (chunk) => {
       if (oversized) return;
       receivedBytes += chunk.length;
-      if (routeName === "ragtron" && receivedBytes > 16 * 1024) {
+      if ((routeName === "ragtron" && receivedBytes > 16 * 1024) || (routeName === "ragtron-r2" && receivedBytes > 1100 * 1024)) {
         oversized = true;
         res.status(413).json({ error: "Round 1 requests must be under 16 KiB." });
         return;
       }
-      bodyData += chunk;
+      bodyData += routeName === "ragtron-r2" ? chunk.toString("latin1") : chunk;
     });
     req.on("end", async () => {
       if (oversized) return;
       try {
-        if (bodyData) {
+        if (routeName === "ragtron-r2") { req.rawBody = Buffer.from(bodyData, "latin1"); req.body = {}; }
+        else if (bodyData) {
           try {
             req.body = JSON.parse(bodyData);
           } catch {
@@ -147,6 +150,7 @@ server.on("error", (err) => {
 
 server.listen(PORT, () => {
   startRagtronWorker();
+  startR2Worker();
   console.log(`\nCompetition template ready on http://localhost:${PORT}`);
   console.log(`Host dashboard: http://localhost:${PORT}/host.html`);
   console.log(`Participant join: http://localhost:${PORT}/`);
