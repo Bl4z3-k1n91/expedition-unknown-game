@@ -6,6 +6,8 @@ const startButton = document.querySelector("#start-room");
 const closeButton = document.querySelector("#close-room");
 const ragtronControls = document.querySelector("#ragtron-controls");
 const ragtronFinish = document.querySelector("#ragtron-finish");
+const ragtronTwo = document.querySelector("#ragtron-round-two");
+const ragtronTwoFinish = document.querySelector("#ragtron-r2-finish");
 const storageKey = "competition-host-session";
 
 let hostSession = JSON.parse(sessionStorage.getItem(storageKey) || "null");
@@ -38,6 +40,7 @@ async function refreshRagtron(pin, action = "board") {
     startButton.disabled = !result.ready || result.status !== "waiting";
     closeButton.disabled = result.status === "open" || result.status === "closing";
     ragtronFinish.disabled = result.status !== "open";
+    if (!ragtronTwo.hidden && result.status === "published") await refreshRagtronTwo(pin);
   } catch (error) {
     if (currentRoom?.pin === pin) {
       status.textContent = error.message;
@@ -45,6 +48,28 @@ async function refreshRagtron(pin, action = "board") {
     }
   }
 }
+
+async function refreshRagtronTwo(pin, action = "board") {
+  const message = document.querySelector("#ragtron-r2-status");
+  try {
+    const board = await api("/api/ragtron", { action, round: "r2", room: pin, hostToken: hostSession.hostToken });
+    if (currentRoom?.pin !== pin) return;
+    const labels = { waiting: "Unlock Round 2 in Stage Control", open: "Accepting submissions", closing: "Grading submissions", published: "Scores published" };
+    const status = board.status === "open" && !board.gradingConfigured ? "Practice open · configure the grading container for submissions" : labels[board.status];
+    message.textContent = `${status} · ${board.submissions} submissions`;
+    ragtronTwoFinish.disabled = board.status !== "open";
+    closeButton.disabled = board.status === "open" || board.status === "closing";
+  } catch (error) {
+    if (currentRoom?.pin === pin) message.textContent = error.message;
+  }
+}
+
+ragtronTwoFinish.addEventListener("click", async () => {
+  if (!currentRoom || !window.confirm("Close Round 2 and publish scores after grading?")) return;
+  ragtronTwoFinish.disabled = true;
+  await refreshRagtronTwo(currentRoom.pin, "finish");
+  await refreshRoom().catch(error => { message.textContent = error.message; });
+});
 
 ragtronFinish.addEventListener("click", async () => {
   if (!currentRoom || !window.confirm("Close Round 1 submissions and publish scores once grading finishes?")) return;
@@ -105,6 +130,10 @@ function renderRoom(room) {
   ragtronControls.style.display = isRagtron ? "" : "none";
   if (isRagtron) {
     document.querySelector("#ragtron-projector").href = `/ragtron.html?room=${encodeURIComponent(room.pin)}`;
+    ragtronTwo.hidden = !room.event.stages.some(stage => stage.id === "r2");
+    if (!ragtronTwo.hidden) {
+      document.querySelector("#ragtron-r2-projector").href = `/ragtron.html?room=${encodeURIComponent(room.pin)}&round=r2`;
+    }
     void refreshRagtron(room.pin);
   }
 }

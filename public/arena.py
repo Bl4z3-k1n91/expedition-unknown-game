@@ -150,17 +150,49 @@ def submit():
     print(f"Submission {result['id']}: {result['status']}. Official scores are released after the round.")
 
 
-def status():
+def submit_sabotage():
     session = connection()
-    fields = {"submissionId": session["latest"]} if session.get("latest") else {}
+    path = Path("r2/pipeline")
+    if not path.is_dir():
+        raise ValueError("Run arena pull r2 first.")
+    sources = {name: (path / name).read_text(encoding="utf-8-sig")
+               for name in ("documents.py", "chunks.py", "encoding.py")}
+    pending = session.get("pendingR2", {})
+    if pending.get("sources") != sources:
+        pending = {"id": str(uuid4()), "sources": sources}
+        session["pendingR2"] = pending
+        save_session(session)
+    result = arena_request(session, "submit", round="r2", submissionId=pending["id"], sources=sources)
+    session.pop("pendingR2", None)
+    session["latestR2"] = result["id"]
+    save_session(session)
+    print(f"Submission {result['id']}: {result['status']}. Official scores are released after the round.")
+
+
+def hint(check_id):
+    result = arena_request(connection(), "hint", round="r2", check=check_id)
+    print(result["hint"])
+    print(f"Hint deduction: {result['charged']} points.")
+
+
+def status(round_id="r1"):
+    session = connection()
+    fields = {"round": "r2"} if round_id == "r2" else {}
+    latest = session.get("latestR2" if round_id == "r2" else "latest")
+    if latest:
+        fields["submissionId"] = latest
     result = arena_request(session, "receipt", **fields)
     if not result["submission"]:
-        print("No official submission recorded for this team in Round 1.")
+        print(f"No official submission recorded for this team in Round {round_id[1]}.")
         return
     receipt = result["submission"]
     print(f"Submission {receipt['id']}: {receipt['status']}. Round {result['roundStatus']}.")
     if result.get("score") is not None:
-        print(f"Official score: {result['score']['points']:.2f}/15 ({result['score']['hits']}/{result['score']['total']} retrieved).")
+        score = result["score"]
+        if round_id == "r2":
+            print(f"Official score: {score['points']:.2f}/20 ({score['checksPassed']}/8 checks, {score['hintCost']} raw points deducted).")
+        else:
+            print(f"Official score: {score['points']:.2f}/15 ({score['hits']}/{score['total']} retrieved).")
     elif result["roundStatus"] != "published":
         print("Official results pending.")
     else:
@@ -178,8 +210,12 @@ def main():
     commands.add_parser("doctor")
     commands.add_parser("pull").add_argument("round", choices=["r1", "r2"])
     commands.add_parser("check").add_argument("round", choices=["r2"])
-    for name in ("run", "submit", "status"):
-        commands.add_parser(name).add_argument("round", choices=["r1"])
+    commands.add_parser("run").add_argument("round", choices=["r1"])
+    for name in ("submit", "status"):
+        commands.add_parser(name).add_argument("round", choices=["r1", "r2"])
+    hint_command = commands.add_parser("hint")
+    hint_command.add_argument("round", choices=["r2"])
+    hint_command.add_argument("check_id")
     args = parser.parse_args()
     try:
         if args.command == "login":
@@ -190,8 +226,14 @@ def main():
             pull(args.round)
         elif args.command == "check":
             check_sabotage()
+        elif args.command == "hint":
+            hint(args.check_id)
+        elif args.command == "status":
+            status(args.round)
+        elif args.command == "submit":
+            (submit if args.round == "r1" else submit_sabotage)()
         else:
-            {"run": practice, "submit": submit, "status": status}[args.command]()
+            practice()
     except (ValueError, OSError, BadZipFile) as error:
         parser.exit(1, f"arena: {error}\n")
 

@@ -50,7 +50,7 @@ The projector link on the host dashboard shows progress live. The round closes a
 the deadline, or the host can close it early. After grading completes, the highest official
 recall@5 for each team is published out of 15 points. Scores stay hidden while the round is open.
 
-## RAGtron Round 2 practice
+## RAGtron Round 2
 
 Create a new RAGtron room to expose **Find the Sabotage** in the stage controls. After the
 Round 1 scores are published, the host unlocks Round 2. Each signed-in team can download its
@@ -62,10 +62,22 @@ python arena.py check r2
 ```
 
 Repair the functions under `r2/pipeline/` and rerun the checker. It reports pass or fail for eight
-checks across index refresh, metadata filtering, input formatting, token limits, chunking, document
-mapping, vector similarity and archive eligibility. The eligibility exercise uses conflicting
-sample records with provenance metadata. These are public practice checks. Hidden grading of
-submitted patches, hint deductions, and Round 2 leaderboard scores are separate work.
+public checks. A team can buy a hint with `python arena.py hint r2 E1` and submit with
+`python arena.py submit r2`. Use `python arena.py status r2` to retrieve the receipt.
+
+For official grading, the organizer uses a running Docker Engine configured for Linux containers
+and a local Python image such as `python:3.13-slim`. Download the image before the event and set
+`RAGTRON_R2_IMAGE` to its local name before starting Node. Practice works without Docker on team
+laptops. The grader starts the image with networking disabled, a read-only filesystem, and CPU,
+memory, and process limits. It sends team code and test inputs over standard input. The organizer
+process keeps expected answers and relevance labels and computes the score.
+
+The eight faults are worth 70 raw points in total. Improvement in hidden retrieval over the
+team's starter earns up to 30 raw points based on the fraction of its misses recovered. Each
+distinct hint deducts three raw points. The board publishes the best graded submission per team,
+with hint deductions applied and the result scaled to 20 event points. Round 2 scores are visible
+after the round closes and accepted grading jobs finish. The host dashboard links to the Round 2
+projector and can close the round early.
 
 For local development, create `.env` from `.env.example` and set stable signing/evaluation secrets
 when testing those flows. The SQLite database is created at `data/competition.sqlite` by default;
