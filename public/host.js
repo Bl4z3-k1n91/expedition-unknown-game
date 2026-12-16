@@ -6,6 +6,7 @@ const startButton = document.querySelector("#start-room");
 const closeButton = document.querySelector("#close-room");
 const ragtronControls = document.querySelector("#ragtron-controls");
 const ragtronFinish = document.querySelector("#ragtron-finish");
+const r3Controls = document.querySelector("#r3-controls"), r3Start = document.querySelector("#r3-start"), r3Finish = document.querySelector("#r3-finish"), r3Publish = document.querySelector("#r3-publish");
 const storageKey = "competition-host-session";
 
 let hostSession = JSON.parse(sessionStorage.getItem(storageKey) || "null");
@@ -45,6 +46,8 @@ async function refreshRagtron(pin, action = "board") {
     }
   }
 }
+async function refreshR3(pin, action = "r3Board") { const status=document.querySelector("#r3-status"), progress=document.querySelector("#r3-team-progress"); try { const result=await api("/api/ragtron",{action,room:pin,hostToken:hostSession.hostToken}); if(currentRoom?.pin!==pin)return; status.textContent=`${result.status} · ${Object.values(result.jobs||{}).reduce((a,b)=>a+b,0)} jobs`; r3Start.disabled=result.status!=="waiting";r3Finish.disabled=result.status!=="open";r3Publish.disabled=result.status!=="ready"; progress.innerHTML=(result.teams||[]).length?(result.teams||[]).map(item=>`<span class="tag t-info">${esc(item.team)} · ${esc(item.kind)} · ${esc(item.status)}</span>`).join(" "):"No Round 3 submissions yet.";}catch(error){status.textContent=error.message;progress.textContent="Team progress unavailable.";} }
+r3Start.addEventListener("click",async()=>{await refreshR3(currentRoom.pin,"r3Start");});r3Finish.addEventListener("click",async()=>{await refreshR3(currentRoom.pin,"r3Finish");});r3Publish.addEventListener("click",async()=>{await refreshR3(currentRoom.pin,"r3Publish");});
 
 ragtronFinish.addEventListener("click", async () => {
   if (!currentRoom || !window.confirm("Close Round 1 submissions and publish scores once grading finishes?")) return;
@@ -106,6 +109,8 @@ function renderRoom(room) {
   if (isRagtron) {
     document.querySelector("#ragtron-projector").href = `/ragtron.html?room=${encodeURIComponent(room.pin)}`;
     void refreshRagtron(room.pin);
+    r3Controls.hidden=false;r3Controls.style.display="";void refreshR3(room.pin);
+  } else { r3Controls.hidden=true;r3Controls.style.display="none";
   }
 }
 
