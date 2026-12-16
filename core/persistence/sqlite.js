@@ -120,6 +120,31 @@ database.exec(`
     PRIMARY KEY (room_pin, stage_id)
   );
   CREATE INDEX IF NOT EXISTS competition_submissions_room_stage_idx ON competition_submissions(room_pin, event_id, stage_id, submitted_at);
+  CREATE TABLE IF NOT EXISTS ragtron_r3_rounds (
+    room_pin TEXT PRIMARY KEY REFERENCES game_rooms(pin) ON DELETE CASCADE,
+    started_at INTEGER NOT NULL,
+    closed_at INTEGER,
+    ready_at INTEGER,
+    published_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS ragtron_r3_submissions (
+    id TEXT PRIMARY KEY,
+    room_pin TEXT NOT NULL REFERENCES game_rooms(pin) ON DELETE CASCADE,
+    player_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('practice', 'final')),
+    artifact_path TEXT NOT NULL,
+    artifact_sha256 TEXT NOT NULL,
+    artifact_bytes INTEGER NOT NULL,
+    config_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('queued', 'grading', 'graded', 'failed')),
+    score REAL,
+    payload TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY (room_pin, player_name) REFERENCES game_players(room_pin, name) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS ragtron_r3_submissions_queue_idx ON ragtron_r3_submissions(status, created_at);
+  CREATE INDEX IF NOT EXISTS ragtron_r3_submissions_team_idx ON ragtron_r3_submissions(room_pin, player_name, kind, created_at);
 `);
 
 const roomColumns = database.prepare("PRAGMA table_info(game_rooms)").all().map(column => column.name);
