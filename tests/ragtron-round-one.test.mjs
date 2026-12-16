@@ -11,6 +11,7 @@ process.env.COMPETITION_DB_PATH = databaseFile;
 const { default: roomHandler } = await import("../api/room.js");
 const { database } = await import("../db/sqlite.js");
 const { advanceDueRounds, roundAction } = await import("../events/ragtron/round-one.js");
+const { advanceRoundTwo, roundTwoAction, roundTwoStarter } = await import("../events/ragtron/round-two.js");
 
 after(() => {
   database.close();
@@ -172,4 +173,54 @@ test("the server deadline closes a RAGtron round without a host action", t => {
   const result = roundAction({ action: "board", room: host.pin });
   assert.equal(result.status, "published");
   assert.deepEqual(result.leaderboard, []);
+});
+
+test("the Round 2 starter requires a team unlock after Round 1 and closes after 45 minutes", async t => {
+  const { host, team } = create(t);
+  await assert.rejects(roundTwoStarter(team), { status: 409 });
+  room({ action: "start", ...host });
+  await assert.rejects(roundTwoStarter(team), { status: 403 });
+  room({ action: "unlock", stage: "r2", ...host });
+  await assert.rejects(roundTwoStarter(team), { status: 409, message: /Rebuild the Memory results/ });
+  await assert.rejects(roundTwoStarter({ ...team, teamToken: "incorrect" }), { status: 403 });
+
+  assert.equal(roundAction({ action: "finish", room: host.pin, hostToken: host.hostToken }).status, "published");
+  const past = Date.now() - 45 * 60 * 1000 - 1;
+  database.prepare("UPDATE competition_round_releases SET published_at = ? WHERE room_pin = ? AND stage_id = 'r1'").run(past, host.pin);
+  database.prepare("UPDATE game_stage_unlocks SET unlocked_at = ? WHERE room_pin = ? AND stage = 'r2'").run(past, host.pin);
+  await assert.rejects(roundTwoStarter(team), { status: 409, message: /has ended/ });
+});
+
+test("Round 2 hints are charged once and the score is held until grading finishes", t => {
+  const { host, team } = create(t);
+  room({ action: "start", ...host });
+  roundAction({ action: "finish", room: host.pin, hostToken: host.hostToken });
+  room({ action: "unlock", stage: "r2", ...host });
+  const id = randomUUID();
+  const submit = submissionId => roundTwoAction({ action: "submit", ...team, submissionId,
+    sources: { "documents.py": "# documents", "chunks.py": "# chunks", "encoding.py": "# encoding" } });
+  const previous = process.env.RAGTRON_R2_IMAGE;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RAGTRON_R2_IMAGE;
+    else process.env.RAGTRON_R2_IMAGE = previous;
+  });
+  delete process.env.RAGTRON_R2_IMAGE;
+  assert.throws(() => submit(id), { status: 503 });
+  process.env.RAGTRON_R2_IMAGE = "round-two-test";
+
+  assert.equal(roundTwoAction({ action: "hint", ...team, check: "E1" }).charged, 3);
+  assert.equal(roundTwoAction({ action: "hint", ...team, check: "E1" }).charged, 0);
+  assert.equal(submit(id).status, "queued");
+  assert.equal(submit(id).status, "queued");
+  assert.throws(() => submit(randomUUID()), { status: 429 });
+  assert.equal(roundTwoAction({ action: "finish", room: host.pin, hostToken: host.hostToken }).status, "closing");
+  assert.throws(() => roundTwoAction({ action: "hint", ...team, check: "E2" }), { status: 409 });
+  assert.equal(roundTwoAction({ action: "receipt", ...team }).score, null);
+  database.prepare("UPDATE competition_submissions SET status = 'graded', score = 1, payload = ? WHERE id = ?")
+    .run('{"rawScore":100,"checksPassed":8}', id);
+  advanceRoundTwo();
+  const board = roundTwoAction({ action: "board", room: host.pin });
+  assert.equal(board.status, "published");
+  assert.deepEqual(board.leaderboard, [{ team: team.player, points: 19.4, rawScore: 100, checksPassed: 8, hintCost: 3 }]);
+  assert.equal(roundTwoAction({ action: "receipt", ...team }).score.points, 19.4);
 });

@@ -11,14 +11,14 @@
     <header>
       <div>
         <p>RAGtron · The Trial of ORACLE</p>
-        <h1>Rebuild the Memory</h1>
+        <h1 id="round-title">Rebuild the Memory</h1>
       </div>
       <div id="room" aria-label="Room"></div>
     </header>
     <p id="round-status" role="status">Loading round…</p>
     <div id="results" hidden>
       <table>
-        <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Recall@5</th><th scope="col">Round points</th></tr></thead>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th id="metric" scope="col">Recall@5</th><th scope="col">Round points</th></tr></thead>
         <tbody id="leaderboard"></tbody>
       </table>
     </div>

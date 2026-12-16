@@ -30,10 +30,14 @@ export function requireRoom(pin) {
   if (typeof pin !== "string" || !/^\d{6}$/.test(pin)) fail(400, "Six-digit room PIN required");
   const room = database.prepare(`
     SELECT room.pin, room.status, room.mission_seed, room.host_token, room.expires_at, room.event_id,
-           room.dataset_version, room.event_definition, room.started_at, room.closed_at, release.published_at
+           room.dataset_version, room.event_definition, room.started_at, room.closed_at, release.published_at,
+           round_two.published_at AS round_two_published_at,
+           EXISTS (SELECT 1 FROM game_stage_unlocks AS unlock WHERE unlock.room_pin = room.pin AND unlock.stage = 'r2') AS round_two_unlocked
     FROM game_rooms AS room
     LEFT JOIN competition_round_releases AS release
       ON room.event_id = 'ragtron' AND release.room_pin = room.pin AND release.stage_id = 'r1'
+    LEFT JOIN competition_round_releases AS round_two
+      ON room.event_id = 'ragtron' AND round_two.room_pin = room.pin AND round_two.stage_id = 'r2'
     WHERE room.pin = ?
   `).get(pin);
   if (!room || room.closed_at != null) fail(404, "Room not found");
@@ -44,7 +48,8 @@ export function requireRoom(pin) {
 
 export function roomExpiry(room) {
   if (room.event_id !== "ragtron" || room.status !== "started") return room.expires_at;
-  return room.published_at == null ? null : room.published_at + roomLifetimeMs;
+  const publishedAt = room.round_two_unlocked ? room.round_two_published_at : room.published_at;
+  return publishedAt == null ? null : publishedAt + roomLifetimeMs;
 }
 
 // Older databases have no per-room snapshot. Only those rooms need the registry fallback.

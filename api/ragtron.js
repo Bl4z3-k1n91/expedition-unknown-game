@@ -1,14 +1,18 @@
 import { json } from "./_gateway.js";
 import { roundAction } from "../events/ragtron/round-one.js";
+import { roundTwoAction } from "../events/ragtron/round-two.js";
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "POST required" });
   res.setHeader("Cache-Control", "no-store");
   try {
-    const result = roundAction(req.body || {});
+    const body = req.body || {};
+    const round = body.round ?? "r1";
+    if (round !== "r1" && round !== "r2") return json(res, 400, { error: "Unknown RAGtron round." });
+    const result = round === "r2" ? await roundTwoAction(body) : roundAction(body);
     if (Buffer.isBuffer(result)) {
       res.setHeader("Content-Type", "application/zip");
-      res.setHeader("Content-Disposition", 'attachment; filename="ragtron-r1.zip"');
+      res.setHeader("Content-Disposition", `attachment; filename="ragtron-${round}.zip"`);
       return res.end(result);
     }
     return json(res, req.body?.action === "submit" ? 202 : 200, result);

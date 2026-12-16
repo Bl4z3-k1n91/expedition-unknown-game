@@ -8,6 +8,7 @@ data/**/test_truth.csv
 data/private/
 /.arena/
 /r1/
+/r2/
 tmp
 __pycache__/
 *.py[cod]
